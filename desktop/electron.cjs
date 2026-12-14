@@ -174,7 +174,45 @@ function installIpc() {
   });
 }
 
-async function createWindow() {
+
+function createSplashWindow() {
+  const splash = new BrowserWindow({
+    width: 640,
+    height: 430,
+    frame: false,
+    transparent: false,
+    resizable: false,
+    center: true,
+    alwaysOnTop: true,
+    backgroundColor: '#080d1b',
+    show: true,
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
+  });
+  const markup = `<!doctype html><html><head><meta charset="utf-8"><style>
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+    body{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 18% 12%,#401020 0,transparent 42%),radial-gradient(ellipse at 85% 90%,#071f49 0,transparent 48%),#080d1b;color:#fff;font-family:Segoe UI,Arial,sans-serif}
+    .wrap{width:100%;padding:42px 54px;text-align:center}.mark{width:122px;height:122px;margin:0 auto 15px;filter:drop-shadow(0 0 18px #ff263b88)}
+    h1{font-size:42px;letter-spacing:-1.8px;margin:0;font-weight:800}.ai{color:#ff3548}.tag{font-size:11px;letter-spacing:4px;margin-top:10px;color:#dce6f7}
+    .status{font-size:17px;margin:48px 0 18px;color:#f2f4fa}.track{height:7px;border-radius:8px;background:#30374d;overflow:hidden}
+    .bar{height:100%;width:35%;border-radius:8px;background:linear-gradient(90deg,#f21f3b,#ff6573);box-shadow:0 0 14px #ff314f;animation:load 2.4s ease-in-out infinite alternate}
+    @keyframes load{from{width:18%}to{width:82%}}
+  </style></head><body><main class="wrap">
+    <svg class="mark" viewBox="0 0 128 128" role="img" aria-label="MileClips AI">
+      <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff3448"/><stop offset="1" stop-color="#a90027"/></linearGradient></defs>
+      <rect x="9" y="13" width="110" height="102" rx="25" fill="#101a30" stroke="#2878bd" stroke-width="3"/>
+      <path d="M20 28h88M20 100h88" stroke="#ff465b" stroke-width="7" stroke-dasharray="8 8"/>
+      <path d="M42 34q0-8 8-8h28q8 0 8 8v60q0 8-8 8H50q-8 0-8-8z" fill="url(#g)" stroke="#ff8791" stroke-width="2"/>
+      <path d="M58 48l25 16-25 16z" fill="white"/>
+      <path d="M17 48h10m-10 16h10m74-16h10m-10 16h10" stroke="#39a9ff" stroke-width="5" stroke-linecap="round"/>
+    </svg>
+    <h1>MileClips <span class="ai">AI</span></h1><div class="tag">CORTES INTELIGENTES DE VÍDEOS</div>
+    <div class="status">Iniciando MileClips...</div><div class="track"><div class="bar"></div></div>
+  </main></body></html>`;
+  splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(markup));
+  return splash;
+}
+
+async function createWindow(splashWindow) {
   mainWindow = new BrowserWindow({
     width: 1450,
     height: 920,
@@ -182,6 +220,7 @@ async function createWindow() {
     minHeight: 700,
     backgroundColor: '#090d16',
     title: 'MileClips AI',
+    show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -200,6 +239,10 @@ async function createWindow() {
     if (!trusted) event.preventDefault();
   });
 
+  mainWindow.once('ready-to-show', () => {
+    mainWindow.show();
+    if (splashWindow && !splashWindow.isDestroyed()) splashWindow.close();
+  });
   if (!app.isPackaged) await mainWindow.loadURL('http://127.0.0.1:5173');
   else await mainWindow.loadFile(path.join(__dirname, 'dist/index.html'));
 }
@@ -208,6 +251,7 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.whenReady().then(async () => {
+    const splashWindow = createSplashWindow();
     const { createChatGPT } = await import('@siwc/local');
     chatgpt = createChatGPT({
       appName: 'MileClips AI',
@@ -231,7 +275,7 @@ if (!app.requestSingleInstanceLock()) {
 
     installIpc();
     await refreshAccountState();
-    await createWindow();
+    await createWindow(splashWindow);
   }).catch((error) => {
     console.error('MileClips AI startup error:', safeError(error));
     app.quit();
