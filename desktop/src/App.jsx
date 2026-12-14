@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
@@ -38,6 +38,7 @@ export default function App() {
   const [gptBusy, setGptBusy] = useState(false);
   const [gptEvaluations, setGptEvaluations] = useState([]);
   const [gptMessage, setGptMessage] = useState('');
+  const autoSelectionJob = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -145,16 +146,11 @@ export default function App() {
         .then((response) => response.json())
         .then((value) => {
           setJob(value);
-          if (value.status === 'review_required' && selectionInitializedJob !== value.id) {
-            setSelectedCandidates((value.candidates || []).slice(0, Number(count)).map((item) => item.id));
-            setPreviewCandidateId(value.candidates?.[0]?.id ?? null);
-            setSelectionInitializedJob(value.id);
-          }
         })
         .catch(() => {});
     }, 1200);
     return () => clearInterval(timer);
-  }, [job?.id, job?.status, selectionInitializedJob, count]);
+  }, [job?.id, job?.status]);
 
   const start = async () => {
     setError('');
@@ -199,36 +195,44 @@ export default function App() {
     }
   };
 
-  const analyzeCandidatesWithChatGPT = async () => {
-    if (!shareConsent || !job?.candidates?.length) return;
-    setGptBusy(true); setGptMessage(''); setError('');
-    try {
-      const result = await window.mileclips.chatgpt.analyzeCandidates({ candidates: job.candidates, consent: shareConsent });
-      setGptEvaluations(result.evaluations || []);
-      setSelectedCandidates(result.recommended_ids.slice(0, Number(count)));
-      setGptMessage('Sugestões recebidas. Confira a seleção antes de renderizar.');
-    } catch (err) { setError(err.message || 'Não foi possível analisar os candidatos.'); }
-    finally { setGptBusy(false); }
-  };
+  useEffect(() => {
+    if (job?.status !== 'review_required' || !job?.id) return;
+    if (autoSelectionJob.current === job.id) return;
+    if (!gptAccess.available || !window.mileclips?.chatgpt) return;
 
-  const toggleCandidate = (id) => {
-    setSelectedCandidates((current) => current.includes(id)
-      ? current.filter((value) => value !== id)
-      : current.length < Number(count) ? [...current, id] : current);
-  };
-
-  const finalizeSelection = async () => {
-    setBusy(true); setError('');
-    try {
-      const response = await fetch(API + '/jobs/' + job.id + '/finalize', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ candidate_ids: selectedCandidates })
-      });
-      if (!response.ok) throw new Error(await response.text());
-      setJob((current) => ({ ...current, status: 'rendering', progress: 45, message: 'Renderizando os cortes selecionados' }));
-    } catch (err) { setError(err.message || 'Não foi possível iniciar a renderização.'); }
-    finally { setBusy(false); }
-  };
+    autoSelectionJob.current = job.id;
+    let active = true;
+    (async () => {
+      setGptBusy(true);
+      setGptMessage('ChatGPT está avaliando os melhores momentos automaticamente...');
+      setError('');
+      try {
+        const result = await window.mileclips.chatgpt.analyzeCandidates({
+          candidates: job.candidates || [],
+          consent: true
+        });
+        if (!active) return;
+        const ids = (result.recommended_ids || []).slice(0, Number(count));
+        if (!ids.length) throw new Error('O ChatGPT não encontrou cortes adequados neste vídeo.');
+        setGptEvaluations(result.evaluations || []);
+        setSelectedCandidates(ids);
+        setGptMessage('Melhores momentos selecionados. Iniciando a renderização...');
+        const response = await fetch(API + '/jobs/' + job.id + '/finalize', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ candidate_ids: ids })
+        });
+        if (!response.ok) throw new Error(await response.text());
+        if (active) setJob((current) => ({ ...current, status: 'rendering', progress: 45, message: 'ChatGPT escolheu os melhores momentos. Renderizando cortes...' }));
+      } catch (err) {
+        autoSelectionJob.current = null;
+        if (active) setError(err.message || 'Não foi possível selecionar os melhores cortes com o ChatGPT.');
+      } finally {
+        if (active) setGptBusy(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [job?.id, job?.status, gptAccess.available, count]);
 
   const downloadClip = async (clip) => {
     setDownloadBusy(clip.name);
@@ -431,47 +435,10 @@ export default function App() {
               </>}
               {job?.status === 'review_required' && (
                 <div className="reviewBox">
-                  <div className="reviewHeader"><b>Revise os candidatos</b><small>{selectedCandidates.length}/{count} selecionados</small></div>
-                  <p className="reviewIntro">Assista a cada trecho antes de selecioná-lo. Os pontos de entrada e saída são ajustados para respeitar pausas e finais de frase sempre que a transcrição permitir.</p>
-                  {job.candidates?.length > 0 && (() => {
-                    const candidate = job.candidates.find((item) => item.id === previewCandidateId) || job.candidates[0];
-                    return <div className="candidatePreview">
-                      <div className="candidatePreviewHeading"><b>Prévia do trecho {candidate.id + 1}</b><span>{candidate.start}s – {candidate.end}s</span></div>
-                      <video key={job.id + '-' + candidate.id} className="candidatePreviewVideo"
-                        src={API + '/jobs/' + encodeURIComponent(job.id) + '/candidates/' + candidate.id + '/preview'}
-                        controls playsInline preload="metadata"
-                        onLoadStart={() => setCandidatePreviewError('')}
-                        onError={() => setCandidatePreviewError('Não foi possível carregar a prévia deste trecho. Verifique o backend e o FFmpeg.')} />
-                      {candidatePreviewError
-                        ? <small className="error">{candidatePreviewError}</small>
-                        : <small>Prévia do trecho selecionado, com áudio original.</small>}
-                    </div>;
-                  })()}
-                  {job.candidates?.map((candidate) => {
-                    const evaluation = gptEvaluations.find((item) => item.id === candidate.id);
-                    return (
-                      <div className="candidateRow" key={candidate.id}>
-                        <input aria-label={'Selecionar trecho ' + (candidate.id + 1)} type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => toggleCandidate(candidate.id)} />
-                        <button type="button" className="candidatePlay" onClick={() => setPreviewCandidateId(candidate.id)} title="Pré-visualizar este trecho"><Play size={14} fill="currentColor" /></button>
-                        <span className="candidateText">
-                          <b>{evaluation?.title || ('Trecho ' + (candidate.id + 1))}</b>
-                          <small>{candidate.start}s – {candidate.end}s · {candidate.duration}s · {evaluation?.reason || candidate.text || 'Sem transcrição disponível'}</small>
-                        </span>
-                        <span className="candidateScore">{evaluation?.score ?? candidate.score}</span>
-                      </div>
-                    );
-                  })}
-                  <label className="consentRow">
-                    <input type="checkbox" checked={shareConsent} onChange={(event) => setShareConsent(event.target.checked)} />
-                    <span>Autorizo enviar os textos dos candidatos e seus timestamps à OpenAI para análise pelo ChatGPT. O vídeo original permanece local.</span>
-                  </label>
-                  <button className="secondaryAction" disabled={!shareConsent || !job.transcript_available || !gptAccess.available || gptBusy || !window.mileclips?.chatgpt}
-                    onClick={analyzeCandidatesWithChatGPT}>{gptBusy ? 'Analisando...' : 'Classificar com ChatGPT'}</button>
-                  {!gptAccess.available && <p className="gptUnavailable">{gptAccess.reason}</p>}
-                  {!job.transcript_available && <p className="gptUnavailable">A transcrição local não foi obtida. Sem texto reconhecido, não há conteúdo para classificar.</p>}
-                  {gptMessage && <p className="chatNotice">{gptMessage}</p>}
-                  <button className="generate reviewGenerate" disabled={busy || selectedCandidates.length === 0}
-                    onClick={finalizeSelection}>GERAR {selectedCandidates.length} CORTES SELECIONADOS →</button>
+                  <div className="reviewHeader"><b>Seleção automática pelo ChatGPT</b></div>
+                  <p className="reviewIntro">O ChatGPT vai avaliar as transcrições, identificar os melhores ganchos e momentos, evitar trechos repetidos e iniciar a renderização sem precisar escolher manualmente.</p>
+                  {gptBusy && <p className="chatNotice"><Loader2 className="spin" size={15} /> {gptMessage || 'Avaliando os melhores cortes...'}</p>}
+                  {!gptAccess.available && <p className="gptUnavailable">{gptAccess.reason} Conecte sua conta ChatGPT no painel abaixo; a seleção automática começará assim que estiver disponível.</p>}
                 </div>
               )}
               {job?.error && <p className="error">{job.error}</p>}
@@ -492,8 +459,8 @@ export default function App() {
             <div className="tip">
               <div className="tipIcon"><Sparkles size={18} /></div>
               <div>
-                <b>ChatGPT: análise opcional dos candidatos</b>
-                <p>O vídeo e a renderização permanecem locais. A análise textual só é enviada à OpenAI quando você autoriza na etapa de revisão.</p>
+                <b>ChatGPT escolhe os melhores cortes</b>
+                <p>Após a transcrição local, os textos dos trechos e seus timestamps são enviados automaticamente à OpenAI para seleção. O vídeo original e a renderização permanecem neste computador.</p>
               </div>
             </div>
           </section>
