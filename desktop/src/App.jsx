@@ -11,6 +11,8 @@ const API = 'http://127.0.0.1:8765';
 export default function App() {
   const [url, setUrl] = useState('');
   const [file, setFile] = useState(null);
+  const [youtubeCookiesStatus, setYoutubeCookiesStatus] = useState('Verificando autenticação opcional...');
+  const [youtubeCookiesBusy, setYoutubeCookiesBusy] = useState(false);
   const [count, setCount] = useState(5);
   const [min, setMin] = useState(20);
   const [max, setMax] = useState(60);
@@ -48,6 +50,48 @@ export default function App() {
       .catch(() => { if (active) setHealth({ status: 'offline' }); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    fetch(API + '/settings/youtube-cookies')
+      .then((response) => response.json())
+      .then((data) => setYoutubeCookiesStatus(data.configured
+        ? 'Cookies do YouTube configurados neste computador.'
+        : 'Cookies não configurados (opcional).'))
+      .catch(() => setYoutubeCookiesStatus('Não foi possível verificar os cookies locais.'));
+  }, []);
+
+  const uploadYoutubeCookies = async (selectedFile) => {
+    if (!selectedFile) return;
+    setYoutubeCookiesBusy(true);
+    setError('');
+    try {
+      const form = new FormData();
+      form.append('file', selectedFile);
+      const response = await fetch(API + '/settings/youtube-cookies', { method: 'POST', body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar os cookies.');
+      setYoutubeCookiesStatus(result.message);
+    } catch (err) {
+      setYoutubeCookiesStatus('Falha ao configurar cookies.');
+      setError(err.message || 'Não foi possível configurar os cookies do YouTube.');
+    } finally {
+      setYoutubeCookiesBusy(false);
+    }
+  };
+
+  const clearYoutubeCookies = async () => {
+    setYoutubeCookiesBusy(true);
+    try {
+      const response = await fetch(API + '/settings/youtube-cookies', { method: 'DELETE' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível remover os cookies.');
+      setYoutubeCookiesStatus(result.message);
+    } catch (err) {
+      setError(err.message || 'Não foi possível remover os cookies.');
+    } finally {
+      setYoutubeCookiesBusy(false);
+    }
+  };
 
   useEffect(() => {
     const clip = job?.status === 'completed' ? job?.clips?.[previewClipIndex] : null;
@@ -248,6 +292,25 @@ export default function App() {
                 <button className="paste" onClick={async () => {
                   try { setUrl(await navigator.clipboard.readText()); setFile(null); } catch {}
                 }}>Colar</button>
+              </div>
+              <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.035)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                  <div>
+                    <b style={{ fontSize: 12 }}>Autenticação opcional do YouTube</b>
+                    <small style={{ display: 'block', opacity: 0.7, marginTop: 4 }}>{youtubeCookiesStatus}</small>
+                  </div>
+                  <label style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                    {youtubeCookiesBusy ? 'Aguarde...' : 'Selecionar cookies.txt'}
+                    <input type="file" accept=".txt,text/plain" disabled={youtubeCookiesBusy}
+                      style={{ display: 'block', maxWidth: 190, fontSize: 11, marginTop: 5 }}
+                      onChange={(event) => { uploadYoutubeCookies(event.target.files?.[0]); event.target.value = ''; }} />
+                  </label>
+                  <button type="button" className="paste" disabled={youtubeCookiesBusy}
+                    onClick={clearYoutubeCookies}>Remover</button>
+                </div>
+                <small style={{ display: 'block', opacity: 0.65, marginTop: 8 }}>
+                  Arquivo Netscape cookies.txt. Ele fica salvo somente no perfil local do MileClips, fora da pasta do projeto.
+                </small>
               </div>
               <div className="or"><span />OU<span /></div>
               <label className="fileDrop">
