@@ -22,7 +22,7 @@ export default function ChatGPTPanel({ onAvailabilityChange }) {
       access = { available: true, reason: '' };
     }
     onAvailabilityChange(access);
-  }, [state.session?.status, state.session?.sharing, state.models?.length]);
+  }, [onAvailabilityChange, state.session?.status, state.session?.sharing, state.models?.length]);
 
   useEffect(() => {
     let active = true;
