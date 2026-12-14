@@ -1,6 +1,7 @@
 from __future__ import annotations
 import os, re, json, uuid, shutil, subprocess
 from pathlib import Path
+from urllib.parse import urlparse
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
 from fastapi.responses import FileResponse
@@ -238,9 +239,18 @@ def process_job(job_id: str, request: ProcessRequest):
             if not source.exists() or source.parent != INPUTS:
                 raise RuntimeError("Arquivo enviado não encontrado.")
         elif request.source:
-            if not re.match(r"^https?://(www\\.)?(youtube\\.com|youtu\\.be)/", request.source):
+            video_url = request.source.strip()
+            parsed_url = urlparse(video_url)
+            hostname = (parsed_url.hostname or "").lower()
+            valid_youtube_host = (
+                hostname == "youtu.be"
+                or hostname.endswith(".youtu.be")
+                or hostname == "youtube.com"
+                or hostname.endswith(".youtube.com")
+            )
+            if parsed_url.scheme not in ("http", "https") or not valid_youtube_host:
                 raise RuntimeError("Informe uma URL válida do YouTube.")
-            source = download_source(request.source, job_dir)
+            source = download_source(video_url, job_dir)
         else:
             raise RuntimeError("Selecione um arquivo ou informe uma URL.")
         job["progress"] = 10
