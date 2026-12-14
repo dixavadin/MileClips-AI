@@ -103,7 +103,7 @@ export default function App() {
     if (!shareConsent || !job?.candidates?.length) return;
     setGptBusy(true); setGptMessage(''); setError('');
     try {
-      const result = await window.mileclips.chatgpt.analyzeCandidates({ candidates: job.candidates });
+      const result = await window.mileclips.chatgpt.analyzeCandidates({ candidates: job.candidates, consent: shareConsent });
       setGptEvaluations(result.evaluations || []);
       setSelectedCandidates(result.recommended_ids.slice(0, Number(count)));
       setGptMessage('Sugestões recebidas. Confira a seleção antes de renderizar.');
