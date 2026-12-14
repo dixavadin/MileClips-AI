@@ -4,45 +4,32 @@ import { BrainCircuit, LogIn, LogOut, Plus, RefreshCw, ExternalLink, ShieldCheck
 const api = () => window.mileclips?.chatgpt;
 
 export default function ChatGPTPanel() {
-  const [state, setState] = useState({
-    session: { status: 'disconnected', sharing: false },
-    profiles: [],
-    models: [],
-    accountBusy: false
-  });
+  const [state, setState] = useState({ session: { status: 'disconnected', sharing: false }, profiles: [], models: [], accountBusy: false });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [model, setModel] = useState('');
+  const [sampleText, setSampleText] = useState('');
+  const [analysis, setAnalysis] = useState('');
+  const [analyzing, setAnalyzing] = useState(false);
 
   useEffect(() => {
     let active = true;
     const client = api();
-    if (!client) {
-      setError('A ponte segura do aplicativo não foi carregada. Reinicie o MileClips.');
-      return undefined;
-    }
-    client.getState().then((value) => {
-      if (active) setState(value);
-    }).catch((err) => {
-      if (active) setError(err.message || 'Não foi possível consultar a conexão.');
-    });
-    const unsubscribe = client.onState((value) => {
-      if (active) setState(value);
-    });
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
+    if (!client) { setError('A ponte segura do aplicativo não foi carregada. Reinicie o MileClips.'); return undefined; }
+    client.getState().then((value) => { if (active) setState(value); })
+      .catch((err) => { if (active) setError(err.message || 'Não foi possível consultar a conexão.'); });
+    const unsubscribe = client.onState((value) => { if (active) setState(value); });
+    return () => { active = false; unsubscribe?.(); };
   }, []);
 
+  useEffect(() => {
+    if (state.models?.length && !state.models.some((item) => item.slug === model)) setModel(state.models[0].slug);
+  }, [state.models, model]);
+
   const run = async (action) => {
-    setError('');
-    setNotice('');
-    try {
-      await action();
-      setNotice('Operação concluída.');
-    } catch (err) {
-      setError(err.message || 'Não foi possível concluir a operação.');
-    }
+    setError(''); setNotice('');
+    try { await action(); setNotice('Operação concluída.'); }
+    catch (err) { setError(err.message || 'Não foi possível concluir a operação.'); }
   };
 
   const session = state.session || { status: 'disconnected', sharing: false };
@@ -50,14 +37,20 @@ export default function ChatGPTPanel() {
   const identity = session.identity || {};
   const label = identity.email || identity.name || session.profileLabel || 'Conta conectada';
 
+  const analyze = async () => {
+    setAnalyzing(true); setError(''); setAnalysis('');
+    try {
+      const result = await api().analyzeTranscript({ transcript: sampleText, model });
+      setAnalysis(result.text);
+    } catch (err) { setError(err.message || 'Falha na análise.'); }
+    finally { setAnalyzing(false); }
+  };
+
   return (
     <div className="panel chatgptPanel">
       <div className="chatgptHeading">
         <div className="chatgptMark"><BrainCircuit size={20} /></div>
-        <div>
-          <h2>Inteligência ChatGPT</h2>
-          <p>Conexão individual, armazenada neste Windows.</p>
-        </div>
+        <div><h2>Inteligência ChatGPT</h2><p>Conexão individual, armazenada neste Windows.</p></div>
         <span className={'connectionPill ' + (connected ? 'connected' : '')}>
           {connected ? 'CONECTADO' : session.status === 'connecting' ? 'CONECTANDO' : 'DESCONECTADO'}
         </span>
@@ -67,24 +60,25 @@ export default function ChatGPTPanel() {
         <>
           <div className="accountRow">
             <div className="accountAvatar">{(label[0] || 'C').toUpperCase()}</div>
-            <div className="accountIdentity">
-              <b>{label}</b>
-              <small>{session.sharing ? 'Permissão de uso do plano concedida' : 'Identidade conectada; uso do plano não autorizado'}</small>
-            </div>
+            <div className="accountIdentity"><b>{label}</b><small>{session.sharing ? 'Permissão de uso do plano concedida' : 'Identidade conectada; uso do plano não autorizado'}</small></div>
             <ShieldCheck size={18} color={session.sharing ? '#49d6a0' : '#e0b45e'} />
           </div>
           {!session.sharing && (
-            <div className="planWarning">
-              <AlertTriangle size={16} />
-              <span>Esta conta não concedeu a permissão de uso do plano. O recurso de análise GPT permanecerá bloqueado. A elegibilidade do plano Go ainda precisa ser confirmada.</span>
-            </div>
+            <div className="planWarning"><AlertTriangle size={16} /><span>Esta conta não concedeu a permissão de uso do plano. A análise GPT permanece bloqueada. A elegibilidade do plano Go precisa ser confirmada.</span></div>
           )}
           {session.sharing && (
-            <div className="modelRow">
+            <div className="gptTest">
               <label htmlFor="chatgpt-model">MODELO DISPONÍVEL</label>
-              <select id="chatgpt-model" defaultValue={state.models?.[0]?.slug || ''}>
-                {(state.models || []).map((model) => <option key={model.slug} value={model.slug}>{model.displayName || model.slug}</option>)}
+              <select id="chatgpt-model" value={model} onChange={(event) => setModel(event.target.value)}>
+                {(state.models || []).map((item) => <option key={item.slug} value={item.slug}>{item.displayName || item.slug}</option>)}
               </select>
+              <label htmlFor="gpt-test-text">TESTAR ANÁLISE DE TRANSCRIÇÃO</label>
+              <textarea id="gpt-test-text" value={sampleText} onChange={(event) => setSampleText(event.target.value)}
+                placeholder="Cole aqui um trecho de transcrição para testar a seleção inteligente..." />
+              <button className="connectChatGPT" disabled={analyzing || !sampleText.trim() || !model} onClick={analyze}>
+                {analyzing ? 'Analisando...' : 'Analisar com ChatGPT'}
+              </button>
+              {analysis && <pre className="analysisResult">{analysis}</pre>}
             </div>
           )}
           <div className="accountActions">
@@ -96,8 +90,7 @@ export default function ChatGPTPanel() {
       ) : (
         <>
           <p className="connectDescription">Conecte sua própria conta no navegador oficial da OpenAI. O MileClips nunca usa a conta de outro usuário.</p>
-          <button className="connectChatGPT" disabled={state.accountBusy || session.status === 'connecting'}
-            onClick={() => run(() => api().signIn())}>
+          <button className="connectChatGPT" disabled={state.accountBusy || session.status === 'connecting'} onClick={() => run(() => api().signIn())}>
             <LogIn size={17} /> {state.accountBusy || session.status === 'connecting' ? 'Aguardando autorização...' : 'Continuar com ChatGPT'}
           </button>
           {state.profiles?.length > 0 && (
