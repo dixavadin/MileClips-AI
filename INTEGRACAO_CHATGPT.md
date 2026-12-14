@@ -45,6 +45,21 @@ Para reautorização da mesma conta/workspace, reutilizar o client ID emitido e 
 - Não compartilhar uma sessão de usuário com outra pessoa.
 - Não automatizar o navegador nem solicitar senhas, cookies ou tokens manualmente.
 
+
+## Isolamento obrigatório de contas (requisito de segurança)
+
+O repositório é público, mas **a conta ChatGPT do mantenedor nunca será compartilhada com usuários do aplicativo**. Cada instalação e cada usuário do Windows devem autenticar a própria conta:
+
+- Cada usuário precisa clicar em "Conectar meu ChatGPT" e concluir o OAuth no navegador, usando a própria conta.
+- O app não terá token global, chave OpenAI embutida, conta de serviço do mantenedor ou credencial compartilhada no código, releases, instalador, backend remoto ou CI.
+- O token é armazenado somente no perfil local do usuário, protegido pelo Windows Credential Manager/DPAPI, e vinculado ao usuário do Windows. Nunca armazenar em SQLite compartilhado, arquivos de configuração em claro, logs, crash reports ou pastas sincronizadas.
+- O processo Electron main é o único componente autorizado a ler tokens. O renderer recebe apenas estado da conexão e resultados por IPC validado. O backend Python não recebe tokens.
+- Ao desconectar, apagar credenciais locais e invalidar/revogar a sessão quando suportado.
+- O aplicativo deve mostrar claramente qual conta está conectada (identificador não sensível, como e-mail mascarado), oferecer "Desconectar" e nunca reutilizar a sessão entre perfis Windows.
+- Se outro usuário instalar/abrir o app, a conexão começa desconectada e ele deve autorizar sua própria conta. Se não conectar, usa apenas o motor local; não pode cair na conta do desenvolvedor.
+- Nenhuma chamada de IA pode ocorrer usando credenciais de outra pessoa. Não criar proxy de tokens nem serviço central que encaminhe requisições pela conta do mantenedor.
+- Testes de aceitação: duas contas/perfis Windows distintos; perfil B permanece desconectado mesmo após perfil A conectar; desconectar A remove o token local; logs e renderer não contêm tokens.
+
 ## Próximas etapas
 
 - [ ] Implementar dynamic client registration OAuth + PKCE.
