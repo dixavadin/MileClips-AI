@@ -1,71 +1,92 @@
 # MileClips AI Desktop
 
-Aplicativo open source para Windows que transforma vídeos em cortes verticais com transcrição, seleção de momentos, legendas, enquadramento facial e trilha sonora.
+Aplicativo open source para Windows que transforma vídeos em cortes verticais com transcrição local, seleção inteligente, legendas, enquadramento facial e trilha sonora.
 
-> **Estado:** scaffold inicial em desenvolvimento. A integração com ChatGPT ainda depende da implementação e validação do fluxo oficial Sign in with ChatGPT; não há conexão ativa nesta versão.
+> **Estado:** MVP em desenvolvimento. O login oficial Sign in with ChatGPT foi integrado ao processo principal do Electron usando o DevKit oficial da OpenAI. A integração ainda precisa ser instalada e testada em Windows real; a disponibilidade de uso do plano depende da conta e das permissões concedidas.
 
-## Objetivos do MVP
+## Segurança de contas — requisito obrigatório
 
-- Interface desktop com Electron, React e Vite.
-- Backend local em Python/FastAPI.
-- Edição e renderização com FFmpeg.
-- Transcrição local com Faster-Whisper.
-- Detecção facial com OpenCV.
-- Pontuação heurística local para sugerir trechos.
-- Música local opcional.
-- Integração futura com ChatGPT para análise semântica e seleção de cortes, somente após autorização explícita do usuário e validação da elegibilidade/compartilhamento da sessão.
+- Cada pessoa conecta sua própria conta ChatGPT pelo navegador oficial.
+- Nenhuma conta, senha, cookie, token ou chave do mantenedor é embutida no repositório, instalador ou servidor.
+- Tokens são armazenados no perfil local do Windows, criptografados por Electron Safe Storage/DPAPI.
+- Tokens nunca são enviados ao React renderer ou ao backend Python.
+- Uma instalação nova começa desconectada. Sem autorização própria, o aplicativo usa somente os recursos locais.
+- Não existe fallback para a conta do mantenedor nem proxy compartilhado de credenciais.
+
+## Integração Sign in with ChatGPT
+
+O projeto inclui o submódulo oficial `vendor/sign-in-with-chatgpt-devkit`, fixado em um commit específico. O SDK local `@siwc/local` cuida de OAuth, PKCE, perfis, refresh, revogação, descoberta de modelos e Responses streaming.
+
+**Atenção ao plano:** a documentação atual do DevKit e do programa de compartilhamento de uso menciona contas elegíveis Plus e Pro. Não há confirmação de que o ChatGPT Go tenha direito a usar a franquia em apps open source. O login pode autenticar a identidade, mas o uso do plano só é habilitado quando o escopo `chatgpt.tokens.use.direct` é efetivamente concedido. Não há cobrança de API automática nem fallback pago.
 
 ## Requisitos
 
 - Windows 10/11 64-bit.
+- Node.js 22.12 ou superior.
 - Python 3.10–3.12.
-- Node.js 20+.
+- Git com suporte a submódulos.
 - FFmpeg e FFprobe no PATH.
 
-## Executar em desenvolvimento
+## Clonar e iniciar
 
-1. Instale FFmpeg e confirme `ffmpeg -version` e `ffprobe -version`.
-2. Em `backend`:
+Clone incluindo o DevKit oficial:
 
-   ```powershell
-   py -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   python main.py
-   ```
-
-3. Em outro terminal, dentro de `desktop`:
-
-   ```powershell
-   npm install
-   npm run dev
-   ```
-
-Ou use os arquivos `iniciar_backend.bat` e `iniciar_desktop.bat`.
-
-## Privacidade e uso responsável
-
-- O processamento de mídia é local; a futura análise ChatGPT poderá enviar trechos de transcrição/metadados à OpenAI somente após consentimento.
-- Nunca informe senha do ChatGPT, cookies ou tokens em issues, logs ou arquivos versionados.
-- Use somente vídeos que você possui ou está autorizado a baixar e editar. O usuário é responsável por respeitar direitos autorais e termos da plataforma.
-- Modelos Faster-Whisper podem precisar ser baixados na primeira execução; depois podem ser usados localmente.
-- A pontuação local é heurística e não garante alcance ou viralização.
-
-## Estrutura
-
-```text
-backend/       API local e pipeline de vídeo
-desktop/       Aplicativo Electron + React
-assets/music/  Músicas locais fornecidas pelo usuário
-inputs/        Arquivos temporários (não versionados)
-output/        Cortes renderizados (não versionados)
-models/        Modelos locais (não versionados)
+```powershell
+git clone --recurse-submodules https://github.com/dixavadin/MileClips-AI.git
+cd MileClips-AI
 ```
 
-## Integração ChatGPT
+Se já clonou sem submódulos:
 
-Leia [INTEGRACAO_CHATGPT.md](INTEGRACAO_CHATGPT.md). O documento descreve a arquitetura pretendida e as condições de segurança. A assinatura ChatGPT não deve ser tratada como uma chave de API; o fluxo oficial e a franquia elegível precisam ser confirmados na documentação e testados antes de anunciar suporte.
+```powershell
+git submodule update --init --recursive
+```
+
+Instale as dependências JavaScript na raiz e inicie o desktop:
+
+```powershell
+npm install
+npm run dev
+```
+
+Em outro terminal, inicie o backend local:
+
+```powershell
+cd backend
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python main.py
+```
+
+Alternativamente, use `iniciar_backend.bat` e `iniciar_desktop.bat`.
+
+## Funcionalidades atuais
+
+- Interface Electron + React.
+- Backend local FastAPI.
+- Upload de vídeo e URL de vídeo autorizado.
+- Transcrição com Faster-Whisper.
+- Renderização vertical via FFmpeg.
+- Detecção facial básica com OpenCV.
+- Legendas ASS.
+- Trilha de áudio local opcional.
+- Pontuação heurística de cortes.
+- Conexão ChatGPT individual pelo SDK oficial.
+- Teste manual de análise de transcrição com o modelo disponibilizado pela conta.
+
+## Privacidade e limites
+
+- O vídeo e a renderização permanecem locais.
+- Quando o usuário solicita análise GPT, somente o texto que ele escolher enviar é transmitido à OpenAI.
+- A interface informa se a identidade está conectada e se a permissão de uso do plano foi concedida.
+- O score heurístico não garante viralização.
+- Use apenas vídeos que você possui ou está autorizado a baixar e editar.
+
+## Licenciamento de terceiros
+
+O código próprio do MileClips AI é MIT. O submódulo oficial OpenAI Sign in with ChatGPT DevKit possui licença própria **Noncommercial License v1.0**, que prevalece sobre os arquivos desse submódulo. Consulte `THIRD_PARTY_NOTICES.md` antes de redistribuir ou utilizar comercialmente.
 
 ## Licença
 
-MIT — consulte [LICENSE](LICENSE).
+MIT para o código próprio do MileClips AI — consulte `LICENSE`.
