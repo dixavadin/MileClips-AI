@@ -1,0 +1,20 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('mileclips', {
+  chatgpt: {
+    getState: () => ipcRenderer.invoke('mileclips:chatgpt:get-state'),
+    signIn: () => ipcRenderer.invoke('mileclips:chatgpt:sign-in'),
+    addAccount: () => ipcRenderer.invoke('mileclips:chatgpt:add-account'),
+    selectProfile: (profileId) => ipcRenderer.invoke('mileclips:chatgpt:select-profile', profileId),
+    disconnect: () => ipcRenderer.invoke('mileclips:chatgpt:disconnect'),
+    cancelSignIn: () => ipcRenderer.invoke('mileclips:chatgpt:cancel-sign-in'),
+    openUsage: () => ipcRenderer.invoke('mileclips:chatgpt:usage-url'),
+    analyzeTranscript: (payload) => ipcRenderer.invoke('mileclips:chatgpt:analyze-transcript', payload),
+    onState: (callback) => {
+      if (typeof callback !== 'function') return () => {};
+      const listener = (_event, state) => callback(state);
+      ipcRenderer.on('mileclips:chatgpt-state', listener);
+      return () => ipcRenderer.removeListener('mileclips:chatgpt-state', listener);
+    }
+  }
+});
