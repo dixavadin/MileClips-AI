@@ -125,6 +125,7 @@ function installIpc() {
       return { id: item.id, start: item.start, end: item.end, duration: item.duration,
         transcript: String(item.text || '').slice(0, 1800) };
     });
+    if (!safeCandidates.some((item) => item.transcript.trim())) throw new Error('Este vídeo não possui transcrição disponível. Ative as legendas/transcrição local e processe novamente.');
     if (JSON.stringify(safeCandidates).length > 45000) throw new Error('A transcrição é muito extensa para envio.');
     const result = await chatgpt.streamResponse({
       model: selectedModel,
