@@ -1,5 +1,5 @@
 from __future__ import annotations
-import os, re, json, uuid, shutil, subprocess
+import os, re, json, uuid, shutil, subprocess, sys
 from pathlib import Path
 from urllib.parse import urlparse
 from typing import Optional
@@ -63,7 +63,8 @@ def download_source(url: str, jobdir: Path) -> Path:
     # yt-dlp deve ser usado somente com conteúdo que o usuário tem autorização para baixar.
     template = str(jobdir / "source.%(ext)s")
     run([
-        "yt-dlp", "--no-playlist", "-f", "bv*[height<=1080]+ba/b[height<=1080]",
+        sys.executable, "-m", "yt_dlp", "--no-playlist",
+        "-f", "bv*[height<=1080]+ba/b[height<=1080]",
         "--merge-output-format", "mp4", "-o", template, url
     ], timeout=7200)
     found = [p for p in jobdir.glob("source.*") if p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")]
