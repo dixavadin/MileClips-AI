@@ -291,7 +291,7 @@ export default function App() {
               {job?.status === 'review_required' && (
                 <div className="reviewBox">
                   <div className="reviewHeader"><b>Revise os candidatos</b><small>{selectedCandidates.length}/{count} selecionados</small></div>
-                  <p className="reviewIntro">A análise e a transcrição foram feitas localmente. Escolha os trechos que deseja transformar em vídeos.</p>
+                  <p className="reviewIntro">{job.transcript_available ? "A análise e a transcrição foram feitas localmente. Escolha os trechos que deseja transformar em vídeos." : "Não foi possível obter transcrição. A seleção local continua disponível; para análise GPT, processe novamente com Legendas inteligentes ativadas."}</p>
                   {job.candidates?.map((candidate) => {
                     const evaluation = gptEvaluations.find((item) => item.id === candidate.id);
                     return (
@@ -309,7 +309,7 @@ export default function App() {
                     <input type="checkbox" checked={shareConsent} onChange={(event) => setShareConsent(event.target.checked)} />
                     <span>Autorizo enviar os textos dos candidatos e seus timestamps à OpenAI para análise pelo ChatGPT. O vídeo original permanece local.</span>
                   </label>
-                  <button className="secondaryAction" disabled={!shareConsent || gptBusy || !window.mileclips?.chatgpt}
+                  <button className="secondaryAction" disabled={!shareConsent || !job.transcript_available || gptBusy || !window.mileclips?.chatgpt}
                     onClick={analyzeCandidatesWithChatGPT}>{gptBusy ? 'Analisando...' : 'Classificar com ChatGPT'}</button>
                   {gptMessage && <p className="chatNotice">{gptMessage}</p>}
                   <button className="generate reviewGenerate" disabled={busy || selectedCandidates.length === 0}
