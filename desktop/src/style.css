@@ -52,3 +52,5 @@
 .reviewGenerate{margin-top:9px;height:43px}
 
 .previewVideo{display:block;width:185px;height:327px;object-fit:contain;background:#000;border:5px solid #30364b;border-radius:25px;margin:20px auto 17px;box-shadow:0 18px 35px #0007}.previewClipButton{border:0;cursor:pointer;flex-shrink:0}.downloadClip{display:grid;place-items:center;color:#9b91df;padding:6px;text-decoration:none;border-radius:6px}.downloadClip:hover{background:#29234a;color:#fff}
+
+.phone:has(.previewVideo){padding:0;overflow:hidden}.previewVideo{width:100%;height:100%;margin:0;border:0;border-radius:20px;object-fit:contain}
