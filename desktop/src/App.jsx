@@ -14,8 +14,6 @@ export default function App() {
   const [youtubeCookiesStatus, setYoutubeCookiesStatus] = useState('Verificando autenticação opcional...');
   const [youtubeCookiesBusy, setYoutubeCookiesBusy] = useState(false);
   const [count, setCount] = useState(5);
-  const [min, setMin] = useState(20);
-  const [max, setMax] = useState(60);
   const [language, setLanguage] = useState('pt');
   const [captions, setCaptions] = useState(true);
   const [blurBackground, setBlurBackground] = useState(true);
@@ -177,8 +175,6 @@ export default function App() {
           source: fileName ? null : url.trim(),
           file_name: fileName,
           clips: Number(count),
-          min_seconds: Number(min),
-          max_seconds: Number(max),
           captions: captions,
           face_tracking: blurBackground,
           music: music,
@@ -207,36 +203,24 @@ export default function App() {
       setGptMessage('ChatGPT está avaliando os melhores momentos automaticamente...');
       setError('');
       try {
-        const result = await window.mileclips.chatgpt.analyzeCandidates({
-          candidates: job.candidates || [],
+        const result = await window.mileclips.chatgpt.analyzeTranscript({
+          transcript: job.transcript || [],
           requestedCount: Number(count),
           consent: true
         });
         if (!active) return;
-        const requested = Number(count);
-        const ids = [...(result.recommended_ids || [])].slice(0, requested);
-        const evaluatedIds = (result.evaluations || [])
-          .slice().sort((x, y) => Number(y.score || 0) - Number(x.score || 0))
-          .map((item) => item.id);
-        const localRankedIds = (job.candidates || [])
-          .slice().sort((x, y) => Number(y.score || 0) - Number(x.score || 0))
-          .map((item) => item.id);
-        for (const id of [...evaluatedIds, ...localRankedIds]) {
-          if (ids.length >= requested) break;
-          if ((job.candidates || []).some((item) => item.id === id) && !ids.includes(id)) ids.push(id);
+        const clips = result.clips || [];
+        if (clips.length !== Number(count)) {
+          throw new Error('O ChatGPT encontrou ' + clips.length + ' assuntos completos, mas você solicitou ' + count + '. Não vamos fragmentar assuntos apenas para preencher a quantidade.');
         }
-        if (!ids.length) throw new Error('O ChatGPT não encontrou cortes adequados neste vídeo.');
-        if (ids.length < requested) throw new Error('Foram encontrados apenas ' + ids.length + ' cortes válidos, mas você solicitou ' + requested + '. Tente outro vídeo.');
-        setGptEvaluations(result.evaluations || []);
-        setSelectedCandidates(ids);
-        setGptMessage('Melhores momentos selecionados. Iniciando a renderização...');
+        setGptMessage('Assuntos identificados. Iniciando a renderização dos cortes com duração definida pela IA...');
         const response = await fetch(API + '/jobs/' + job.id + '/finalize', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ candidate_ids: ids })
+          body: JSON.stringify({ clips })
         });
         if (!response.ok) throw new Error(await response.text());
-        if (active) setJob((current) => ({ ...current, status: 'rendering', progress: 45, message: 'ChatGPT escolheu os melhores momentos. Renderizando cortes...' }));
+        if (active) setJob((current) => ({ ...current, status: 'rendering', progress: 45, message: 'ChatGPT delimitou os assuntos completos. Renderizando cortes...' }));
       } catch (err) {
         autoSelectionJob.current = null;
         if (active) setError(err.message || 'Não foi possível selecionar os melhores cortes com o ChatGPT.');
@@ -356,7 +340,7 @@ export default function App() {
             <div className="panel">
               <div className="panelTitle">
                 <span className="step">02</span>
-                <div><h2>Configurar cortes</h2><p>Defina a quantidade e a duração dos vídeos.</p></div>
+                <div><h2>Configurar cortes</h2><p>Defina quantos assuntos completos a IA deve encontrar. A duração será decidida pelo ChatGPT.</p></div>
               </div>
               <div className="twoFields">
                 <label><span className="fieldLabel">QUANTIDADE DE CORTES</span>
@@ -370,16 +354,7 @@ export default function App() {
                     <option value="es">Espanhol</option><option value="auto">Automático</option>
                   </select>
                 </label>
-                <label><span className="fieldLabel">DURAÇÃO MÍNIMA</span>
-                  <select value={min} onChange={(event) => setMin(Number(event.target.value))}>
-                    {[10, 15, 20, 30, 45].map((value) => <option key={value} value={value}>{value} segundos</option>)}
-                  </select>
-                </label>
-                <label><span className="fieldLabel">DURAÇÃO MÁXIMA</span>
-                  <select value={max} onChange={(event) => setMax(Number(event.target.value))}>
-                    {[30, 45, 60, 90, 120, 180].map((value) => <option key={value} value={value}>{value} segundos</option>)}
-                  </select>
-                </label>
+
               </div>
             </div>
 
@@ -395,14 +370,13 @@ export default function App() {
               </div>
             </div>
 
-            <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady || min > max} onClick={start}>
+            <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady} onClick={start}>
               {busy || job?.status === 'processing' ? <Loader2 className="spin" /> : <Zap size={19} />}
               {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'GERAR MEUS CORTES'}
               <span>→</span>
             </button>
             {!engineReady && <p className="apiError">{health?.status === "offline" ? "Backend local não respondeu. Feche e abra pelo atalho MileClips AI." : health?.missing?.length ? "Dependência ausente: " + health.missing.join(" e ") + ". Instale-a ou configure o PATH e reinicie o aplicativo." : "Aguardando a confirmação do backend local."}</p>}
             {error && <p className="error">{error}</p>}
-            {min > max && <p className="error">A duração mínima não pode ser maior que a máxima.</p>}
           </section>
 
           <section className="right">
