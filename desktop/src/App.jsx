@@ -22,6 +22,12 @@ export default function App() {
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [shareConsent, setShareConsent] = useState(false);
+  const [selectedCandidates, setSelectedCandidates] = useState([]);
+  const [selectionInitializedJob, setSelectionInitializedJob] = useState(null);
+  const [gptBusy, setGptBusy] = useState(false);
+  const [gptEvaluations, setGptEvaluations] = useState([]);
+  const [gptMessage, setGptMessage] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -40,11 +46,17 @@ export default function App() {
     const timer = setInterval(() => {
       fetch(API + '/jobs/' + job.id)
         .then((response) => response.json())
-        .then(setJob)
+        .then((value) => {
+          setJob(value);
+          if (value.status === 'review_required' && selectionInitializedJob !== value.id) {
+            setSelectedCandidates((value.candidates || []).slice(0, Number(count)).map((item) => item.id));
+            setSelectionInitializedJob(value.id);
+          }
+        })
         .catch(() => {});
     }, 1200);
     return () => clearInterval(timer);
-  }, [job?.id, job?.status]);
+  }, [job?.id, job?.status, selectionInitializedJob, count]);
 
   const start = async () => {
     setError('');
@@ -78,12 +90,44 @@ export default function App() {
         })
       });
       if (!response.ok) throw new Error(await response.text());
+      setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]); setShareConsent(false); setGptMessage('');
       setJob(await response.json());
     } catch (err) {
       setError(err.message || 'Não foi possível iniciar o processamento.');
     } finally {
       setBusy(false);
     }
+  };
+
+  const analyzeCandidatesWithChatGPT = async () => {
+    if (!shareConsent || !job?.candidates?.length) return;
+    setGptBusy(true); setGptMessage(''); setError('');
+    try {
+      const result = await window.mileclips.chatgpt.analyzeCandidates({ candidates: job.candidates });
+      setGptEvaluations(result.evaluations || []);
+      setSelectedCandidates(result.recommended_ids.slice(0, Number(count)));
+      setGptMessage('Sugestões recebidas. Confira a seleção antes de renderizar.');
+    } catch (err) { setError(err.message || 'Não foi possível analisar os candidatos.'); }
+    finally { setGptBusy(false); }
+  };
+
+  const toggleCandidate = (id) => {
+    setSelectedCandidates((current) => current.includes(id)
+      ? current.filter((value) => value !== id)
+      : current.length < Number(count) ? [...current, id] : current);
+  };
+
+  const finalizeSelection = async () => {
+    setBusy(true); setError('');
+    try {
+      const response = await fetch(API + '/jobs/' + job.id + '/finalize', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ candidate_ids: selectedCandidates })
+      });
+      if (!response.ok) throw new Error(await response.text());
+      setJob((current) => ({ ...current, status: 'rendering', progress: 45, message: 'Renderizando os cortes selecionados' }));
+    } catch (err) { setError(err.message || 'Não foi possível iniciar a renderização.'); }
+    finally { setBusy(false); }
   };
 
   const copyPath = async (path) => {
@@ -199,7 +243,7 @@ export default function App() {
               </div>
             </div>
 
-            <button className="generate" disabled={busy || job?.status === 'processing' || !engineReady || min > max} onClick={start}>
+            <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady || min > max} onClick={start}>
               {busy || job?.status === 'processing' ? <Loader2 className="spin" /> : <Zap size={19} />}
               {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'GERAR MEUS CORTES'}
               <span>→</span>
@@ -232,7 +276,7 @@ export default function App() {
             <div className="panel progressPanel">
               <div className="panelTitle">
                 <div>
-                  <h2>{job?.status === 'completed' ? 'Cortes prontos' : job ? 'Processando seu vídeo' : 'Pronto para começar?'}</h2>
+                  <h2>{job?.status === 'completed' ? 'Cortes prontos' : job?.status === 'review_required' ? 'Aguardando revisão' : job ? 'Processando seu vídeo' : 'Pronto para começar?'}</h2>
                   <p>{job?.message || 'Seus resultados aparecerão aqui.'}</p>
                 </div>
                 {job?.status === 'completed' ? <CheckCircle2 color="#42d392" /> : <Zap color="#a78bfa" />}
@@ -240,10 +284,38 @@ export default function App() {
               {job && <>
                 <div className="progress"><span style={{ width: (job.progress || 0) + '%' }} /></div>
                 <div className="progressMeta">
-                  <span>{job.status === 'completed' ? 'Concluído' : job.status === 'error' ? 'Erro' : job.status === 'queued' ? 'Na fila' : 'Analisando e editando'}</span>
+                  <span>{job.status === 'completed' ? 'Concluído' : job.status === 'error' ? 'Erro' : job.status === 'queued' ? 'Na fila' : job.status === 'review_required' ? 'Aguardando sua seleção' : 'Analisando e editando'}</span>
                   <b>{job.progress || 0}%</b>
                 </div>
               </>}
+              {job?.status === 'review_required' && (
+                <div className="reviewBox">
+                  <div className="reviewHeader"><b>Revise os candidatos</b><small>{selectedCandidates.length}/{count} selecionados</small></div>
+                  <p className="reviewIntro">A análise e a transcrição foram feitas localmente. Escolha os trechos que deseja transformar em vídeos.</p>
+                  {job.candidates?.map((candidate) => {
+                    const evaluation = gptEvaluations.find((item) => item.id === candidate.id);
+                    return (
+                      <label className="candidateRow" key={candidate.id}>
+                        <input type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => toggleCandidate(candidate.id)} />
+                        <span className="candidateText">
+                          <b>{evaluation?.title || ('Trecho ' + (candidate.id + 1))}</b>
+                          <small>{candidate.start}s – {candidate.end}s · {candidate.duration}s · {evaluation?.reason || candidate.text || 'Sem transcrição disponível'}</small>
+                        </span>
+                        <span className="candidateScore">{evaluation?.score ?? candidate.score}</span>
+                      </label>
+                    );
+                  })}
+                  <label className="consentRow">
+                    <input type="checkbox" checked={shareConsent} onChange={(event) => setShareConsent(event.target.checked)} />
+                    <span>Autorizo enviar os textos dos candidatos e seus timestamps à OpenAI para análise pelo ChatGPT. O vídeo original permanece local.</span>
+                  </label>
+                  <button className="secondaryAction" disabled={!shareConsent || gptBusy || !window.mileclips?.chatgpt}
+                    onClick={analyzeCandidatesWithChatGPT}>{gptBusy ? 'Analisando...' : 'Classificar com ChatGPT'}</button>
+                  {gptMessage && <p className="chatNotice">{gptMessage}</p>}
+                  <button className="generate reviewGenerate" disabled={busy || selectedCandidates.length === 0}
+                    onClick={finalizeSelection}>GERAR {selectedCandidates.length} CORTES SELECIONADOS →</button>
+                </div>
+              )}
               {job?.error && <p className="error">{job.error}</p>}
               {job?.clips?.length > 0 && <div className="clipList">
                 {job.clips.map((clip, index) => <div className="clip" key={clip.name}>
