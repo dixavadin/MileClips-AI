@@ -209,11 +209,24 @@ export default function App() {
       try {
         const result = await window.mileclips.chatgpt.analyzeCandidates({
           candidates: job.candidates || [],
+          requestedCount: Number(count),
           consent: true
         });
         if (!active) return;
-        const ids = (result.recommended_ids || []).slice(0, Number(count));
+        const requested = Number(count);
+        const ids = [...(result.recommended_ids || [])].slice(0, requested);
+        const evaluatedIds = (result.evaluations || [])
+          .slice().sort((x, y) => Number(y.score || 0) - Number(x.score || 0))
+          .map((item) => item.id);
+        const localRankedIds = (job.candidates || [])
+          .slice().sort((x, y) => Number(y.score || 0) - Number(x.score || 0))
+          .map((item) => item.id);
+        for (const id of [...evaluatedIds, ...localRankedIds]) {
+          if (ids.length >= requested) break;
+          if ((job.candidates || []).some((item) => item.id === id) && !ids.includes(id)) ids.push(id);
+        }
         if (!ids.length) throw new Error('O ChatGPT não encontrou cortes adequados neste vídeo.');
+        if (ids.length < requested) throw new Error('Foram encontrados apenas ' + ids.length + ' cortes válidos, mas você solicitou ' + requested + '. Tente outro vídeo.');
         setGptEvaluations(result.evaluations || []);
         setSelectedCandidates(ids);
         setGptMessage('Melhores momentos selecionados. Iniciando a renderização...');
