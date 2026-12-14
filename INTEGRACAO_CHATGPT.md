@@ -71,6 +71,11 @@ O repositório é público, mas **a conta ChatGPT do mantenedor nunca será comp
 
 **Importante sobre Go:** a documentação oficial atual do DevKit descreve a franquia ChatGPT para usuários Plus e Pro elegíveis. Go não aparece como plano elegível no guia atual. O app não deve afirmar que Go está habilitado. A interface só libera chamadas se o SDK confirmar o escopo `chatgpt.tokens.use.direct`.
 
+
+## Limite de isolamento do Windows
+
+O cofre de credenciais fica dentro do `userData` do Electron e é protegido pelo mecanismo de criptografia do sistema operacional. Portanto, o limite de isolamento é o perfil de usuário do Windows: pessoas diferentes devem usar contas Windows separadas. Pessoas que compartilham deliberadamente a mesma sessão Windows também compartilham o mesmo perfil local do aplicativo e não devem tratar essa sessão como multiusuário.
+
 ## Próximas etapas
 
 - [ ] Implementar dynamic client registration OAuth + PKCE.
