@@ -19,6 +19,7 @@ export default function App() {
   const [face, setFace] = useState(true);
   const [music, setMusic] = useState(true);
   const [job, setJob] = useState(null);
+  const [previewClipIndex, setPreviewClipIndex] = useState(0);
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,6 +63,7 @@ export default function App() {
     setError('');
     setBusy(true);
     setJob(null);
+    setPreviewClipIndex(0);
     try {
       let fileName = null;
       if (file) {
@@ -260,11 +262,17 @@ export default function App() {
                 <MonitorPlay size={22} />
               </div>
               <div className="phone">
-                <div className="phoneScreen">
-                  <div className="playCircle"><Play fill="currentColor" /></div>
-                  <div className="sampleCaption">SEU PRÓXIMO<br /><strong>VÍDEO VIRAL</strong></div>
-                  <span className="reelTag">9:16 · FULL HD</span>
-                </div>
+                {job?.status === "completed" && job?.clips?.length > 0 ? (
+                  <video className="previewVideo" key={job.clips[previewClipIndex]?.name}
+                    src={API + "/outputs/" + encodeURIComponent(job.clips[previewClipIndex]?.name || "")}
+                    controls playsInline preload="metadata" />
+                ) : (
+                  <div className="phoneScreen">
+                    <div className="playCircle"><Play fill="currentColor" /></div>
+                    <div className="sampleCaption">SEU PRÓXIMO<br /><strong>VÍDEO VIRAL</strong></div>
+                    <span className="reelTag">9:16 · FULL HD</span>
+                  </div>
+                )}
               </div>
               <div className="previewStats">
                 <div><b>1080 × 1920</b><small>Resolução</small></div>
@@ -319,11 +327,11 @@ export default function App() {
               {job?.error && <p className="error">{job.error}</p>}
               {job?.clips?.length > 0 && <div className="clipList">
                 {job.clips.map((clip, index) => <div className="clip" key={clip.name}>
-                  <div className="clipIcon"><Video size={18} /></div>
+                  <button className="clipIcon previewClipButton" title="Reproduzir na prévia" onClick={() => setPreviewClipIndex(index)}><Play size={16} fill="currentColor" /></button>
                   <div className="clipInfo"><b>Corte {String(index + 1).padStart(2, '0')}</b>
                     <small>{clip.duration}s · {clip.start}s – {clip.end}s</small></div>
                   <div className="score"><Zap size={13} />{clip.viral_score}</div>
-                  <button title="Copiar caminho do arquivo" onClick={() => copyPath(clip.path)}><Download size={16} /></button>
+                  <a className="downloadClip" title="Baixar corte" href={API + (clip.download_url || ("/outputs/" + encodeURIComponent(clip.name) + "/download"))}><Download size={16} /></a>
                 </div>)}
               </div>}
             </div>
