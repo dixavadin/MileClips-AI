@@ -3,10 +3,26 @@ import { BrainCircuit, LogIn, LogOut, Plus, RefreshCw, ExternalLink, ShieldCheck
 
 const api = () => window.mileclips?.chatgpt;
 
-export default function ChatGPTPanel() {
+export default function ChatGPTPanel({ onAvailabilityChange }) {
   const [state, setState] = useState({ session: { status: 'disconnected', sharing: false }, profiles: [], models: [], accountBusy: false });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    if (typeof onAvailabilityChange !== 'function') return;
+    const session = state.session || {};
+    let access;
+    if (session.status !== 'connected') {
+      access = { available: false, reason: 'Conecte sua conta ChatGPT para habilitar a classificação.' };
+    } else if (!session.sharing) {
+      access = { available: false, reason: 'Sua conta está conectada, mas não concedeu a permissão de uso do plano. A classificação pelo ChatGPT fica indisponível; a seleção local continua funcionando.' };
+    } else if (!state.models?.length) {
+      access = { available: false, reason: 'A conta autorizou o uso, mas nenhum modelo está disponível neste momento.' };
+    } else {
+      access = { available: true, reason: '' };
+    }
+    onAvailabilityChange(access);
+  }, [state.session?.status, state.session?.sharing, state.models?.length]);
 
   useEffect(() => {
     let active = true;
@@ -52,7 +68,7 @@ export default function ChatGPTPanel() {
             <ShieldCheck size={18} color={session.sharing ? '#49d6a0' : '#e0b45e'} />
           </div>
           {!session.sharing && (
-            <div className="planWarning"><AlertTriangle size={16} /><span>Esta conta não concedeu a permissão de uso do plano. A análise GPT permanece bloqueada. A elegibilidade do plano Go precisa ser confirmada.</span></div>
+            <div className="planWarning"><AlertTriangle size={16} /><span>Esta conta não concedeu a permissão de uso do plano exigida para a análise GPT. A classificação permanece bloqueada até que a própria conta receba essa autorização.</span></div>
           )}
           <div className="accountActions">
             <button onClick={() => run(() => api().addAccount())} disabled={state.accountBusy}><Plus size={15} /> Adicionar conta</button>
