@@ -1,6 +1,6 @@
 # Integração oficial Sign in with ChatGPT (open source)
 
-Status: **planejada — fluxo OAuth ainda não implementado**.
+Status: **primeira integração implementada no processo principal Electron; pendente instalação, build e validação real no Windows**.
 
 MileClips AI pretende usar o fluxo específico para aplicativos open source, que permite a usuários elegíveis autorizar solicitações da Responses API com a franquia do plano ChatGPT, sem fornecer uma chave de API. A disponibilidade efetiva depende do consentimento, dos escopos concedidos, dos limites do usuário e dos requisitos atuais da OpenAI.
 
@@ -13,7 +13,7 @@ Documentação oficial:
 
 ## Fluxo oficial para aplicativo open source
 
-O fluxo não depende de um pacote fictício `@siwc`. A integração deve seguir diretamente o protocolo documentado pela OpenAI:
+O projeto usa o SDK oficial `@siwc/local` do repositório `openai/sign-in-with-chatgpt-devkit`, fixado como submódulo Git em `vendor/sign-in-with-chatgpt-devkit`. O submódulo mantém sua licença própria. O SDK implementa o fluxo OAuth, PKCE, perfis, renovação e Responses streaming; não manter uma implementação OAuth paralela no MileClips.
 
 1. Gerar e persistir um `ext_agent_host_id` estável por instalação (UUIDv4 com prefixo `urn:uuid:` é aceito).
 2. Iniciar um callback HTTP loopback em `127.0.0.1` e gerar `state`, `nonce` e PKCE verifier novos para cada autorização.
@@ -59,6 +59,17 @@ O repositório é público, mas **a conta ChatGPT do mantenedor nunca será comp
 - Se outro usuário instalar/abrir o app, a conexão começa desconectada e ele deve autorizar sua própria conta. Se não conectar, usa apenas o motor local; não pode cair na conta do desenvolvedor.
 - Nenhuma chamada de IA pode ocorrer usando credenciais de outra pessoa. Não criar proxy de tokens nem serviço central que encaminhe requisições pela conta do mantenedor.
 - Testes de aceitação: duas contas/perfis Windows distintos; perfil B permanece desconectado mesmo após perfil A conectar; desconectar A remove o token local; logs e renderer não contêm tokens.
+
+## Implementação atual no repositório
+
+- `desktop/electron.cjs`: instancia `createChatGPT` no processo principal, usa `safeStorage` do Electron para criptografia do armazenamento local, abre somente o domínio de autenticação OpenAI e valida chamadas IPC.
+- `desktop/preload.cjs`: expõe métodos IPC específicos sem expor tokens ao renderer.
+- `desktop/src/ChatGPTPanel.jsx`: conecta, adiciona conta, mostra identidade mascarada, desconecta e permite um teste de análise quando o escopo de compartilhamento está ativo.
+- `package.json` raiz: workspace para o SDK local oficial; exige Node.js 22.12+.
+- `.gitmodules`: submódulo fixado em `0a36fefeb913055c8c7a1a29b63d82b96b2e841a`.
+- `.github/workflows/ci.yml`: build Windows do SDK e da interface.
+
+**Importante sobre Go:** a documentação oficial atual do DevKit descreve a franquia ChatGPT para usuários Plus e Pro elegíveis. Go não aparece como plano elegível no guia atual. O app não deve afirmar que Go está habilitado. A interface só libera chamadas se o SDK confirmar o escopo `chatgpt.tokens.use.direct`.
 
 ## Próximas etapas
 
