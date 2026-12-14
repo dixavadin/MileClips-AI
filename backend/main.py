@@ -393,7 +393,7 @@ def process_job(job_id: str, request: ProcessRequest):
         job.update(status="review_required", progress=45,
                    message="Transcrição concluída. O ChatGPT vai identificar os assuntos e definir a duração de cada corte.",
                    candidates=candidates, requested_clips=request.clips,
-                   transcript=transcript, source_duration=info["duration"],
+                   source_duration=info["duration"],
                    source_name=source.name, transcript_available=bool(transcript))
     except Exception as exc:
         job.update(status="error", error=str(exc), message="Falha na análise local")
@@ -497,6 +497,14 @@ def create_job(request: ProcessRequest, background_tasks: BackgroundTasks):
     background_tasks.add_task(process_job, job_id, request)
     return JOBS[job_id]
 
+
+
+@app.get("/jobs/{job_id}/transcript")
+def get_job_transcript(job_id: str):
+    job = JOBS.get(job_id)
+    if not job or not job.get("_transcript"):
+        raise HTTPException(404, "Transcrição deste processamento não está disponível.")
+    return {"transcript": job["_transcript"]}
 
 @app.get("/jobs/{job_id}/source")
 def preview_job_source(job_id: str):
