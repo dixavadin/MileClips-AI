@@ -53,10 +53,13 @@ def probe(path: Path) -> dict:
     ])
     data = json.loads(raw)
     duration = float(data.get("format", {}).get("duration", 0) or 0)
-    video = next((stream for stream in data.get("streams", []) if stream.get("codec_type") == "video"), {})
+    streams = data.get("streams", [])
+    video = next((stream for stream in streams if stream.get("codec_type") == "video"), {})
     if duration <= 0 or not video:
         raise RuntimeError("Arquivo sem faixa de vídeo válida.")
-    return {"duration": duration, "width": int(video.get("width", 0)), "height": int(video.get("height", 0))}
+    has_audio = any(stream.get("codec_type") == "audio" for stream in streams)
+    return {"duration": duration, "width": int(video.get("width", 0)),
+            "height": int(video.get("height", 0)), "has_audio": has_audio}
 
 
 def download_source(url: str, jobdir: Path) -> Path:
@@ -289,17 +292,37 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         make_ass(ass_path, clip_subtitles)
         escaped = ass_path.as_posix().replace(":", r"\:")
         video_graph += f",ass='{escaped}'"
-    command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
+    clip_duration = max(0.1, end - start)
+    command = ["ffmpeg", "-y", "-i", str(video)]
     if music and music.exists():
-        command += [
-            "-stream_loop", "-1", "-i", str(music), "-t", str(end - start),
-            "-filter_complex",
-            f"{video_graph}[v];[0:a]volume=1.0[a0];[1:a]volume=0.12[a1];[a0][a1]amix=inputs=2:duration=first[a]",
-            "-map", "[v]", "-map", "[a]"
-        ]
+        command += ["-stream_loop", "-1", "-i", str(music)]
+    command += ["-ss", str(start), "-t", str(clip_duration),
+                "-filter_complex", video_graph + "[v];"]
+    if music and music.exists() and info.get("has_audio"):
+        command[-1] += (
+            f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
+            "asetpts=PTS-STARTPTS,volume=1.0[a0];"
+            f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume=0.12[a1];"
+            f"[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0,"
+            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
+        )
+        command += ["-map", "[v]", "-map", "[a]"]
+    elif music and music.exists():
+        command[-1] += (
+            f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,"
+            f"volume=0.12,apad=pad_dur={clip_duration:.3f},"
+            f"atrim=duration={clip_duration:.3f}[a]"
+        )
+        command += ["-map", "[v]", "-map", "[a]"]
+    elif info.get("has_audio"):
+        command[-1] += (
+            f"[0:a]apad=pad_dur={clip_duration:.3f},"
+            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
+        )
+        command += ["-map", "[v]", "-map", "[a]"]
     else:
-        command += ["-t", str(end - start), "-filter_complex", video_graph + "[v]",
-                    "-map", "[v]", "-map", "0:a?"]
+        command[-1] += ""
+        command += ["-map", "[v]"]
     command += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(dest)
@@ -441,6 +464,42 @@ def preview_job_source(job_id: str):
         raise HTTPException(404, "Vídeo original não encontrado.")
     import mimetypes
     return FileResponse(source, media_type=mimetypes.guess_type(source.name)[0] or "application/octet-stream",
+                        headers={"Cache-Control": "no-store", "Accept-Ranges": "bytes"})
+
+
+@app.get("/jobs/{job_id}/candidates/{candidate_id}/preview")
+def preview_candidate(job_id: str, candidate_id: int):
+    job = JOBS.get(job_id)
+    if not job or job.get("status") != "review_required":
+        raise HTTPException(404, "Análise não está disponível para pré-visualização.")
+    candidate = next((item for item in job.get("candidates", []) if item.get("id") == candidate_id), None)
+    if not candidate:
+        raise HTTPException(404, "Candidato não encontrado.")
+    source = Path(job.get("_source", "")).resolve()
+    if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
+        raise HTTPException(404, "Vídeo original não encontrado.")
+    preview_dir = INPUTS / job_id / "previews"
+    preview_dir.mkdir(parents=True, exist_ok=True)
+    preview_path = preview_dir / f"candidate_{candidate_id:02d}.mp4"
+    if not preview_path.is_file():
+        duration = max(0.1, float(candidate["end"]) - float(candidate["start"]))
+        command = [
+            "ffmpeg", "-y", "-i", str(source),
+            "-ss", str(float(candidate["start"])), "-t", str(duration),
+            "-map", "0:v:0", "-map", "0:a?",
+            "-vf", "scale=720:1280:force_original_aspect_ratio=decrease,"
+                   "pad=720:1280:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "25",
+            "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart",
+            str(preview_path)
+        ]
+        try:
+            run(command, timeout=1800)
+        except Exception as exc:
+            if preview_path.exists():
+                preview_path.unlink()
+            raise HTTPException(500, f"Não foi possível gerar a prévia: {exc}") from exc
+    return FileResponse(preview_path, media_type="video/mp4",
                         headers={"Cache-Control": "no-store", "Accept-Ranges": "bytes"})
 
 
