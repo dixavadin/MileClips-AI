@@ -7,3 +7,5 @@ numpy>=1.26
 Pillow>=10
 yt-dlp>=2025.1.15
 faster-whisper>=1.1
+av>=11,<19
+
