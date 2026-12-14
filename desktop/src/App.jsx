@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
   CheckCircle2, AlertCircle, Loader2, Download, Clapperboard, Settings2,
@@ -255,6 +256,7 @@ export default function App() {
               </div>}
             </div>
 
+            <ChatGPTPanel />
             <div className="tip">
               <div className="tipIcon"><Sparkles size={18} /></div>
               <div>
