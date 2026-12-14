@@ -34,3 +34,19 @@
 .chatPrivacy svg{color:#70d6ac;flex-shrink:0}
 .chatError,.chatNotice{font-size:10px;margin:10px 0 0}
 .chatError{color:#ff9999}.chatNotice{color:#75dcb3}
+
+.reviewBox{margin-top:15px;padding:13px;background:#0c1320;border:1px solid #3a315e;border-radius:10px}
+.reviewHeader{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.reviewHeader small{color:#b7a8ff}
+.reviewIntro{font-size:9px;line-height:1.5;color:#929bb2}
+.candidateRow{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid #252d43;cursor:pointer}
+.candidateRow input,.consentRow input{accent-color:#8b70ff;margin-top:2px}
+.candidateText{flex:1;min-width:0}
+.candidateText b,.candidateText small{display:block}
+.candidateText b{font-size:10px;color:#e7e9f3}
+.candidateText small{font-size:9px;line-height:1.45;color:#8993aa;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.candidateScore{font-size:10px;color:#e8c56c}
+.consentRow{display:flex;gap:8px;align-items:flex-start;padding:11px 0;border-top:1px solid #252d43;color:#a9b0c3;font-size:9px;line-height:1.5}
+.secondaryAction{width:100%;min-height:37px;border:1px solid #6251a8;border-radius:8px;background:#211d3b;color:#c9bdff;font-size:10px;font-weight:700;cursor:pointer}
+.secondaryAction:disabled{opacity:.45;cursor:not-allowed}
+.reviewGenerate{margin-top:9px;height:43px}
