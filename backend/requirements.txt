@@ -5,7 +5,7 @@ pydantic>=2.8,<3
 opencv-python-headless>=4.10
 numpy>=1.26
 Pillow>=10
-yt-dlp>=2025.1.15
+yt-dlp[default]>=2025.11.12
 faster-whisper>=1.1
 av>=11,<19
 
