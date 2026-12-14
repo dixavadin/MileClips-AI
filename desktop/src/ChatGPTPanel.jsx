@@ -35,7 +35,12 @@ export default function ChatGPTPanel() {
   const session = state.session || { status: 'disconnected', sharing: false };
   const connected = session.status === 'connected';
   const identity = session.identity || {};
-  const label = identity.email || identity.name || session.profileLabel || 'Conta conectada';
+  const maskEmail = (email) => {
+    if (typeof email !== 'string' || !email.includes('@')) return email || '';
+    const [user, domain] = email.split('@');
+    return (user.length <= 2 ? user[0] + '*' : user.slice(0, 2) + '***') + '@' + domain;
+  };
+  const label = identity.email ? maskEmail(identity.email) : (identity.name || session.profileLabel || 'Conta conectada');
 
   const analyze = async () => {
     setAnalyzing(true); setError(''); setAnalysis('');
