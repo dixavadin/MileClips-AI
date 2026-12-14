@@ -56,3 +56,11 @@
 .phone:has(.previewVideo){padding:0;overflow:hidden}.previewVideo{width:100%;height:100%;margin:0;border:0;border-radius:20px;object-fit:contain}
 
 .previewLoading{width:100%;height:100%;display:grid;place-items:center;padding:18px;text-align:center;color:#b7b0dc;font-size:11px;line-height:1.5;background:#080b12}.downloadClip{border:0;background:transparent;cursor:pointer}.downloadClip:disabled{opacity:.45;cursor:wait}
+
+.candidatePreview{margin:12px 0 15px;padding:10px;background:#080d17;border:1px solid #343b55;border-radius:9px}
+.candidatePreviewHeading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:8px;font-size:10px;color:#e7e9f3}
+.candidatePreviewHeading span,.candidatePreview small{color:#8993aa;font-size:9px}
+.candidatePreviewVideo{display:block;width:100%;max-height:300px;aspect-ratio:16/9;object-fit:contain;background:#000;border-radius:7px}
+.candidatePreview small{display:block;margin-top:7px;line-height:1.4}
+.candidatePlay{width:27px;height:27px;display:grid;place-items:center;flex-shrink:0;border:1px solid #55498a;border-radius:7px;background:#211d3b;color:#c9bdff;cursor:pointer}
+.gptUnavailable{font-size:9px;line-height:1.45;color:#e0b875;margin:7px 0}
