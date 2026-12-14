@@ -57,9 +57,9 @@ if errorlevel 1 (
 if not exist "%BACKEND_PYTHON%" (
   echo [INFO] Criando ambiente Python do backend...
   py -3.12 -m venv "%ROOT%backend\.venv" 2>nul
-  if errorlevel 1 py -3 -m venv "%ROOT%backend\.venv"
+  if errorlevel 1 py -3.11 -m venv "%ROOT%backend\.venv"
   if errorlevel 1 (
-    echo [ERRO] Python 3.10 a 3.12 nao encontrado. Instale Python e tente novamente.
+    echo [ERRO] Python 3.11 ou 3.12 nao encontrado. Instale uma dessas versoes e tente novamente.
     pause
     exit /b 1
 )
