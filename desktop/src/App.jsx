@@ -155,7 +155,7 @@ export default function App() {
         <div className="sideBottom">
           <div className="local">
             <span className="dot" />
-            <div><b>Motor local</b><small>{engineReady ? 'API e FFmpeg conectados' : 'Verifique o backend e FFmpeg'}</small></div>
+            <div><b>Motor local</b><small>{engineReady ? 'API, FFmpeg e FFprobe conectados' : health?.status === 'offline' ? 'Backend offline' : health?.missing?.length ? 'Falta: ' + health.missing.join(' e ') : 'Verificando dependências locais'}</small></div>
           </div>
           <small className="version">MILECLIPS AI · v0.1.0</small>
         </div>
@@ -250,7 +250,7 @@ export default function App() {
               {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'GERAR MEUS CORTES'}
               <span>→</span>
             </button>
-            {!engineReady && <p className="apiError">Inicie o backend local e confirme que FFmpeg/FFprobe estão no PATH.</p>}
+            {!engineReady && <p className="apiError">{health?.status === "offline" ? "Backend local não respondeu. Feche e abra pelo atalho MileClips AI." : health?.missing?.length ? "Dependência ausente: " + health.missing.join(" e ") + ". Instale-a ou configure o PATH e reinicie o aplicativo." : "Aguardando a confirmação do backend local."}</p>}
             {error && <p className="error">{error}</p>}
             {min > max && <p className="error">A duração mínima não pode ser maior que a máxima.</p>}
           </section>
