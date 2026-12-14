@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('mileclips', {
+  downloadClip: (filename) => ipcRenderer.invoke('mileclips:clips:download', filename),
   chatgpt: {
     getState: () => ipcRenderer.invoke('mileclips:chatgpt:get-state'),
     signIn: () => ipcRenderer.invoke('mileclips:chatgpt:sign-in'),
