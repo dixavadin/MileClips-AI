@@ -74,24 +74,52 @@ def download_source(url: str, jobdir: Path) -> Path:
 
 
 def transcribe(video: Path, language: str):
+    model_name = os.getenv("WHISPER_MODEL_PATH") or os.getenv("MILECLIPS_WHISPER_MODEL", "base")
     try:
         from faster_whisper import WhisperModel
-        model_name = os.getenv("WHISPER_MODEL_PATH") or os.getenv("MILECLIPS_WHISPER_MODEL", "base")
         model = WhisperModel(
             model_name, device="cpu", compute_type="int8",
             download_root=str(ROOT / "models" / "whisper")
         )
+        detected_language = language if language != "auto" else None
         segments, _info = model.transcribe(
-            str(video), language=language if language != "auto" else None,
+            str(video), language=detected_language,
             vad_filter=True, word_timestamps=False
         )
-        return [
+        transcript = [
             {"start": float(segment.start), "end": float(segment.end), "text": segment.text.strip()}
             for segment in segments if segment.text.strip()
         ]
-    except Exception:
-        # Mantém o pipeline disponível; a UI deve informar que a transcrição não foi obtida.
-        return []
+
+        # O VAD pode eliminar falas baixas ou áudio com ruído. Tenta novamente sem VAD.
+        if not transcript:
+            segments, _info = model.transcribe(
+                str(video), language=detected_language,
+                vad_filter=False, word_timestamps=False
+            )
+            transcript = [
+                {"start": float(segment.start), "end": float(segment.end), "text": segment.text.strip()}
+                for segment in segments if segment.text.strip()
+            ]
+
+        if not transcript:
+            raise RuntimeError(
+                "O Whisper foi iniciado, mas não reconheceu fala. Verifique se o vídeo contém "
+                "áudio audível e se o idioma selecionado está correto."
+            )
+        return transcript
+    except Exception as exc:
+        detail = f"{type(exc).__name__}: {exc}"
+        log_path = ROOT / "backend" / "whisper-error.log"
+        try:
+            import traceback
+            log_path.write_text(traceback.format_exc(), encoding="utf-8")
+        except Exception:
+            pass
+        raise RuntimeError(
+            f"Falha na transcrição local (modelo: {model_name}). {detail}. "
+            f"Consulte backend/whisper-error.log para o diagnóstico completo."
+        ) from exc
 
 
 def viral_score(text: str, duration: float, has_face: bool) -> int:
@@ -307,6 +335,8 @@ def process_job(job_id: str, request: ProcessRequest):
         job["message"] = "Analisando vídeo e transcrevendo localmente"
         info = probe(source)
         transcript = transcribe(source, request.language) if request.captions else []
+        if request.captions and not transcript:
+            raise RuntimeError("A transcrição local não foi obtida. Ative as legendas ou verifique a instalação do Whisper.")
         job["progress"] = 35
         candidates = choose_segments(info["duration"], transcript, min(request.clips * 3, 20), request.min_seconds, request.max_seconds)
         if not candidates:
