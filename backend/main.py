@@ -106,32 +106,72 @@ def viral_score(text: str, duration: float, has_face: bool) -> int:
 
 
 def choose_segments(duration: float, segments: list[dict], count: int, min_s: int, max_s: int):
+    """Build candidate windows on transcript sentence boundaries, not arbitrary timestamps."""
     if max_s < min_s:
         max_s = min_s
+    ordered = sorted(segments, key=lambda item: item["start"])
     candidates = []
-    if segments:
-        for segment in segments:
-            start = max(0.0, segment["start"] - 1.5)
-            end = min(duration, start + max_s)
-            if end - start < min_s:
-                start = max(0.0, end - min_s)
-            block = [item for item in segments if item["start"] < end and item["end"] > start]
-            text = " ".join(item["text"] for item in block)
-            if end - start >= min_s and text:
+    sentence_end = re.compile(r"""[.!?…]["'”’)}\]]*$""")
+    if ordered:
+        for first in range(len(ordered)):
+            previous = ordered[first - 1] if first else None
+            gap_before = ordered[first]["start"] - previous["end"] if previous else 999
+            previous_closed = bool(previous and sentence_end.search(previous["text"].strip()))
+            if first and not previous_closed and gap_before < 0.75:
+                continue
+            start = max(0.0, float(ordered[first]["start"]) - 0.25)
+            for last in range(first, len(ordered)):
+                end = min(duration, float(ordered[last]["end"]) + 0.25)
+                span = end - start
+                if span > max_s:
+                    break
+                if span < min_s:
+                    continue
+                following = ordered[last + 1] if last + 1 < len(ordered) else None
+                gap_after = following["start"] - ordered[last]["end"] if following else 999
+                closed_end = bool(sentence_end.search(ordered[last]["text"].strip())) or gap_after >= 0.75 or following is None
+                if not closed_end:
+                    continue
+                block = ordered[first:last + 1]
+                text = " ".join(item["text"].strip() for item in block if item["text"].strip())
+                if not text:
+                    continue
+                score = viral_score(text, span, False)
+                if previous_closed or first == 0 or gap_before >= 0.75:
+                    score += 4
+                if sentence_end.search(ordered[last]["text"].strip()):
+                    score += 7
                 candidates.append({
-                    "start": start, "end": end, "text": text,
-                    "score": viral_score(text, end - start, False)
+                    "start": round(start, 2), "end": round(end, 2),
+                    "text": text, "score": min(99, score),
+                    "start_complete": bool(previous_closed or first == 0 or gap_before >= 0.75),
+                    "end_complete": bool(sentence_end.search(ordered[last]["text"].strip()))
                 })
+    if not candidates:
+        # Fallback: keep Whisper segment boundaries instead of cutting at arbitrary max-duration offsets.
+        for first, segment in enumerate(ordered):
+            start = max(0.0, float(segment["start"]) - 0.25)
+            for last in range(first, len(ordered)):
+                end = min(duration, float(ordered[last]["end"]) + 0.25)
+                if end - start > max_s:
+                    break
+                if end - start < min_s:
+                    continue
+                block = ordered[first:last + 1]
+                text = " ".join(item["text"].strip() for item in block if item["text"].strip())
+                if text:
+                    candidates.append({"start": round(start, 2), "end": round(end, 2),
+                                       "text": text, "score": viral_score(text, end - start, False),
+                                       "start_complete": first == 0, "end_complete": True})
     if not candidates:
         span = min(max_s, max(min_s, duration / max(count, 1)))
         span = min(span, duration)
         for index in range(count * 3):
             start = max(0, min(duration - span, (duration - span) * index / max(count * 3 - 1, 1)))
-            candidates.append({
-                "start": start, "end": start + span, "text": "",
-                "score": max(20, 65 - abs(index - count) * 3)
-            })
-    candidates.sort(key=lambda item: item["score"], reverse=True)
+            candidates.append({"start": start, "end": start + span, "text": "",
+                               "score": max(20, 65 - abs(index - count) * 3),
+                               "start_complete": False, "end_complete": False})
+    candidates.sort(key=lambda item: (item["score"], item.get("end_complete", False)), reverse=True)
     chosen = []
     for candidate in candidates:
         if all(candidate["end"] <= item["start"] or candidate["start"] >= item["end"] for item in chosen):
@@ -197,12 +237,15 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
                 transcript: list, music: Optional[Path], center: Optional[float]):
     start, end = clip["start"], clip["end"]
     width, height = info["width"], info["height"]
-    if center is not None:
-        crop_width = min(width, int(height * 9 / 16))
-        x = max(0, min(width - crop_width, int(center * width - crop_width / 2)))
-        video_filter = f"crop={crop_width}:{height}:{x}:0,scale=1080:1920"
-    else:
-        video_filter = "crop='min(iw,ih*9/16)':ih,scale=1080:1920"
+    # Preserve the entire source frame. Fill unused space with a blurred duplicate,
+    # instead of cropping the sides/top of the original video.
+    video_graph = (
+        "[0:v]split=2[bg][fg];"
+        "[bg]scale=1080:1920:force_original_aspect_ratio=increase,"
+        "crop=1080:1920,boxblur=24:12[bgblur];"
+        "[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fgfit];"
+        "[bgblur][fgfit]overlay=(W-w)/2:(H-h)/2,setsar=1"
+    )
     clip_subtitles = [
         {"start": max(0, item["start"] - start), "end": min(end - start, item["end"] - start), "text": item["text"]}
         for item in transcript if item["start"] < end and item["end"] > start
@@ -211,17 +254,18 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         ass_path = dest.with_suffix(".ass")
         make_ass(ass_path, clip_subtitles)
         escaped = ass_path.as_posix().replace(":", r"\:")
-        video_filter += f",ass='{escaped}'"
+        video_graph += f",ass='{escaped}'"
     command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
     if music and music.exists():
         command += [
             "-stream_loop", "-1", "-i", str(music), "-t", str(end - start),
             "-filter_complex",
-            f"[0:v]{video_filter}[v];[0:a]volume=1.0[a0];[1:a]volume=0.12[a1];[a0][a1]amix=inputs=2:duration=first[a]",
+            f"{video_graph}[v];[0:a]volume=1.0[a0];[1:a]volume=0.12[a1];[a0][a1]amix=inputs=2:duration=first[a]",
             "-map", "[v]", "-map", "[a]"
         ]
     else:
-        command += ["-t", str(end - start), "-vf", video_filter, "-map", "0:v:0", "-map", "0:a?"]
+        command += ["-t", str(end - start), "-filter_complex", video_graph + "[v]",
+                    "-map", "[v]", "-map", "0:a?"]
     command += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
         "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(dest)
@@ -349,6 +393,20 @@ def create_job(request: ProcessRequest, background_tasks: BackgroundTasks):
     JOBS[job_id] = {"id": job_id, "status": "queued", "progress": 0, "message": "Na fila", "clips": []}
     background_tasks.add_task(process_job, job_id, request)
     return JOBS[job_id]
+
+
+@app.get("/jobs/{job_id}/source")
+def preview_job_source(job_id: str):
+    job = JOBS.get(job_id)
+    if not job or not job.get("_source"):
+        raise HTTPException(404, "Vídeo original desta análise não está disponível.")
+    source = Path(job["_source"]).resolve()
+    allowed_roots = (INPUTS.resolve(),)
+    if not source.is_file() or not any(source == root or root in source.parents for root in allowed_roots):
+        raise HTTPException(404, "Vídeo original não encontrado.")
+    import mimetypes
+    return FileResponse(source, media_type=mimetypes.guess_type(source.name)[0] or "application/octet-stream",
+                        headers={"Cache-Control": "no-store", "Accept-Ranges": "bytes"})
 
 
 @app.get("/jobs/{job_id}")
