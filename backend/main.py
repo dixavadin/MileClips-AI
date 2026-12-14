@@ -369,9 +369,11 @@ def process_job(job_id: str, request: ProcessRequest):
         job["progress"] = 10
         job["message"] = "Analisando vídeo e transcrevendo localmente"
         info = probe(source)
-        transcript = transcribe(source, request.language) if request.captions else []
-        if request.captions and not transcript:
-            raise RuntimeError("A transcrição local não foi obtida. Ative as legendas ou verifique a instalação do Whisper.")
+        # A transcrição é obrigatória para a seleção automática do ChatGPT,
+        # mesmo quando o usuário desativa a exibição de legendas no vídeo final.
+        transcript = transcribe(source, request.language)
+        if not transcript:
+            raise RuntimeError("A transcrição local não foi obtida. Verifique o áudio, o idioma e a instalação do Whisper.")
         job["progress"] = 35
         candidates = choose_segments(info["duration"], transcript, min(request.clips * 3, 20), request.min_seconds, request.max_seconds)
         if not candidates:
@@ -393,7 +395,7 @@ def process_job(job_id: str, request: ProcessRequest):
         job["_request"] = request.model_dump()
         job["_music"] = str(music) if music and request.music else None
         job.update(status="review_required", progress=45,
-                   message="Candidatos prontos. Revise e escolha os cortes.",
+                   message="Transcrição concluída. Preparando a seleção automática do ChatGPT.",
                    candidates=candidates, requested_clips=request.clips,
                    source_name=source.name, transcript_available=bool(transcript))
     except Exception as exc:
