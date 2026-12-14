@@ -149,11 +149,8 @@ endlocal & exit /b %APP_EXIT_CODE%
 
 :cleanup_backend
 if exist "%BACKEND_PIDFILE%" (
-  set /p BACKEND_PID=<"%BACKEND_PIDFILE%"
-  if defined BACKEND_PID (
-    echo [INFO] Encerrando backend iniciado pelo MileClips AI...
-    taskkill /PID %BACKEND_PID% /T /F >nul 2>nul
-  )
+  echo [INFO] Encerrando backend iniciado pelo MileClips AI...
+  for /f "usebackq delims=" %%P in ("%BACKEND_PIDFILE%") do taskkill /PID %%P /T /F >nul 2>nul
   del /q "%BACKEND_PIDFILE%" >nul 2>nul
 )
 exit /b 0
