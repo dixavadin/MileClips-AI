@@ -17,7 +17,7 @@ Aplicativo open source para Windows que transforma vídeos em cortes verticais c
 
 O projeto inclui o submódulo oficial `vendor/sign-in-with-chatgpt-devkit`, fixado em um commit específico. O SDK local `@siwc/local` cuida de OAuth, PKCE, perfis, refresh, revogação, descoberta de modelos e Responses streaming.
 
-**Atenção ao plano:** a documentação atual do DevKit e do programa de compartilhamento de uso menciona contas elegíveis Plus e Pro. Não há confirmação de que o ChatGPT Go tenha direito a usar a franquia em apps open source. O login pode autenticar a identidade, mas o uso do plano só é habilitado quando o escopo `chatgpt.tokens.use.direct` é efetivamente concedido. Não há cobrança de API automática nem fallback pago.
+**Atenção ao plano:** a documentação oficial atual do DevKit cita Plus e Pro como planos elegíveis para compartilhamento de uso. O ChatGPT Go não aparece como elegível no guia consultado. O login pode autenticar a identidade, mas o uso do plano só é habilitado quando o escopo `chatgpt.tokens.use.direct` é efetivamente concedido. Não há cobrança de API automática nem fallback pago.
 
 ## Requisitos
 
