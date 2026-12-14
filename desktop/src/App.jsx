@@ -20,6 +20,8 @@ export default function App() {
   const [music, setMusic] = useState(true);
   const [job, setJob] = useState(null);
   const [previewClipIndex, setPreviewClipIndex] = useState(0);
+  const [previewCandidateId, setPreviewCandidateId] = useState(null);
+  const [gptAccess, setGptAccess] = useState({ available: false, reason: 'Verificando permissões da conta ChatGPT...' });
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [downloadBusy, setDownloadBusy] = useState('');
@@ -89,6 +91,7 @@ export default function App() {
           setJob(value);
           if (value.status === 'review_required' && selectionInitializedJob !== value.id) {
             setSelectedCandidates((value.candidates || []).slice(0, Number(count)).map((item) => item.id));
+            setPreviewCandidateId(value.candidates?.[0]?.id ?? null);
             setSelectionInitializedJob(value.id);
           }
         })
@@ -353,26 +356,41 @@ export default function App() {
               {job?.status === 'review_required' && (
                 <div className="reviewBox">
                   <div className="reviewHeader"><b>Revise os candidatos</b><small>{selectedCandidates.length}/{count} selecionados</small></div>
-                  <p className="reviewIntro">{job.transcript_available ? "A análise e a transcrição foram feitas localmente. Escolha os trechos que deseja transformar em vídeos." : "Não foi possível obter transcrição. A seleção local continua disponível; para análise GPT, processe novamente com Legendas inteligentes ativadas."}</p>
+                  <p className="reviewIntro">Assista a cada trecho antes de selecioná-lo. Os pontos de entrada e saída são ajustados para respeitar pausas e finais de frase sempre que a transcrição permitir.</p>
+                  {job.candidates?.length > 0 && (() => {
+                    const candidate = job.candidates.find((item) => item.id === previewCandidateId) || job.candidates[0];
+                    return <div className="candidatePreview">
+                      <div className="candidatePreviewHeading"><b>Prévia do trecho {candidate.id + 1}</b><span>{candidate.start}s – {candidate.end}s</span></div>
+                      <video key={job.id + '-' + candidate.id} className="candidatePreviewVideo"
+                        src={API + '/jobs/' + encodeURIComponent(job.id) + '/source'}
+                        controls playsInline preload="metadata"
+                        onLoadedMetadata={(event) => { event.currentTarget.currentTime = candidate.start; }}
+                        onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= candidate.end) event.currentTarget.pause(); }} />
+                      <small>O vídeo original é reproduzido somente no intervalo deste candidato.</small>
+                    </div>;
+                  })()}
                   {job.candidates?.map((candidate) => {
                     const evaluation = gptEvaluations.find((item) => item.id === candidate.id);
                     return (
-                      <label className="candidateRow" key={candidate.id}>
-                        <input type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => toggleCandidate(candidate.id)} />
+                      <div className="candidateRow" key={candidate.id}>
+                        <input aria-label={'Selecionar trecho ' + (candidate.id + 1)} type="checkbox" checked={selectedCandidates.includes(candidate.id)} onChange={() => toggleCandidate(candidate.id)} />
+                        <button type="button" className="candidatePlay" onClick={() => setPreviewCandidateId(candidate.id)} title="Pré-visualizar este trecho"><Play size={14} fill="currentColor" /></button>
                         <span className="candidateText">
                           <b>{evaluation?.title || ('Trecho ' + (candidate.id + 1))}</b>
                           <small>{candidate.start}s – {candidate.end}s · {candidate.duration}s · {evaluation?.reason || candidate.text || 'Sem transcrição disponível'}</small>
                         </span>
                         <span className="candidateScore">{evaluation?.score ?? candidate.score}</span>
-                      </label>
+                      </div>
                     );
                   })}
                   <label className="consentRow">
                     <input type="checkbox" checked={shareConsent} onChange={(event) => setShareConsent(event.target.checked)} />
                     <span>Autorizo enviar os textos dos candidatos e seus timestamps à OpenAI para análise pelo ChatGPT. O vídeo original permanece local.</span>
                   </label>
-                  <button className="secondaryAction" disabled={!shareConsent || !job.transcript_available || gptBusy || !window.mileclips?.chatgpt}
+                  <button className="secondaryAction" disabled={!shareConsent || !job.transcript_available || !gptAccess.available || gptBusy || !window.mileclips?.chatgpt}
                     onClick={analyzeCandidatesWithChatGPT}>{gptBusy ? 'Analisando...' : 'Classificar com ChatGPT'}</button>
+                  {!gptAccess.available && <p className="gptUnavailable">{gptAccess.reason}</p>}
+                  {!job.transcript_available && <p className="gptUnavailable">A transcrição local não foi obtida. Sem texto reconhecido, não há conteúdo para classificar.</p>}
                   {gptMessage && <p className="chatNotice">{gptMessage}</p>}
                   <button className="generate reviewGenerate" disabled={busy || selectedCandidates.length === 0}
                     onClick={finalizeSelection}>GERAR {selectedCandidates.length} CORTES SELECIONADOS →</button>
@@ -392,7 +410,7 @@ export default function App() {
               </div>}
             </div>
 
-            <ChatGPTPanel />
+            <ChatGPTPanel onAvailabilityChange={setGptAccess} />
             <div className="tip">
               <div className="tipIcon"><Sparkles size={18} /></div>
               <div>
