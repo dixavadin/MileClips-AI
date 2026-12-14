@@ -203,8 +203,11 @@ export default function App() {
       setGptMessage('ChatGPT está avaliando os melhores momentos automaticamente...');
       setError('');
       try {
+        const transcriptResponse = await fetch(API + '/jobs/' + job.id + '/transcript');
+        if (!transcriptResponse.ok) throw new Error(await transcriptResponse.text());
+        const transcriptData = await transcriptResponse.json();
         const result = await window.mileclips.chatgpt.analyzeTranscript({
-          transcript: job.transcript || [],
+          transcript: transcriptData.transcript || [],
           requestedCount: Number(count),
           consent: true
         });
