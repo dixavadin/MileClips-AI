@@ -3,6 +3,7 @@ import os, re, json, uuid, shutil, subprocess
 from pathlib import Path
 from typing import Optional
 from fastapi import FastAPI, UploadFile, File, HTTPException, BackgroundTasks
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -287,7 +288,9 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
             score = viral_score(clip.get("text", ""), clip["end"] - clip["start"], center is not None)
             destination = OUTPUT / f"{job_id}_corte_{index:02d}.mp4"
             render_clip(source, clip, destination, info, request.captions, transcript, music, center)
-            results.append({"name": destination.name, "path": str(destination),
+            results.append({"name": destination.name,
+                "url": f"/outputs/{destination.name}",
+                "download_url": f"/outputs/{destination.name}/download",
                 "start": round(clip["start"], 1), "end": round(clip["end"], 1),
                 "duration": round(clip["end"] - clip["start"], 1),
                 "viral_score": score, "transcript": clip.get("text", "")[:500]})
@@ -361,7 +364,34 @@ def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
 
 @app.get("/outputs")
 def outputs():
-    return {"files": [{"name": path.name, "size": path.stat().st_size} for path in OUTPUT.glob("*.mp4")]}
+    return {"files": [{"name": path.name, "size": path.stat().st_size,
+                       "url": f"/outputs/{path.name}",
+                       "download_url": f"/outputs/{path.name}/download"}
+                      for path in OUTPUT.glob("*.mp4") if path.is_file()]}
+
+
+def get_output_file(filename: str) -> Path:
+    # Aceita somente nomes simples de MP4 gerados pelo próprio aplicativo.
+    if Path(filename).name != filename or not re.fullmatch(r"[a-f0-9]{12}_corte_[0-9]{2}\.mp4", filename):
+        raise HTTPException(400, "Nome de arquivo inválido.")
+    path = OUTPUT / filename
+    if not path.is_file():
+        raise HTTPException(404, "Corte não encontrado.")
+    return path
+
+
+@app.get("/outputs/{filename}")
+def preview_output(filename: str):
+    path = get_output_file(filename)
+    return FileResponse(path, media_type="video/mp4",
+                        headers={"Accept-Ranges": "bytes", "Cache-Control": "no-store"})
+
+
+@app.get("/outputs/{filename}/download")
+def download_output(filename: str):
+    path = get_output_file(filename)
+    return FileResponse(path, media_type="video/mp4", filename=filename,
+                        headers={"Cache-Control": "no-store"})
 
 
 if __name__ == "__main__":
