@@ -7,6 +7,7 @@ set "BACKEND_DIR=%ROOT%backend"
 set "BACKEND_PYTHON=%ROOT%backend\.venv\Scripts\python.exe"
 set "BACKEND_STDOUT=%ROOT%backend\backend-startup.log"
 set "BACKEND_STDERR=%ROOT%backend\backend-error.log"
+set "BACKEND_PIDFILE=%ROOT%backend\backend.pid"
 
 echo.
 echo  ==========================================
@@ -62,8 +63,7 @@ if not exist "%BACKEND_PYTHON%" (
     echo [ERRO] Python 3.11 ou 3.12 nao encontrado. Instale uma dessas versoes e tente novamente.
     pause
     exit /b 1
-)
-
+  )
 )
 "%BACKEND_PYTHON%" -c "import fastapi, uvicorn, multipart, pydantic, yt_dlp, yt_dlp_ejs, faster_whisper, av; assert int(av.__version__.split('.')[0]) < 19; assert tuple(map(int, yt_dlp.version.__version__.split('.')[:2])) >= (2025, 11)" >nul 2>nul
 if errorlevel 1 (
@@ -87,18 +87,19 @@ if not exist "node_modules" (
   )
 )
 
-rem Se a API ja estiver ativa, reutiliza a instancia existente.
+rem Reutiliza um backend que ja esteja ativo; so encerra o processo iniciado por este launcher.
 curl.exe -fsS http://127.0.0.1:8765/health >nul 2>nul
 if errorlevel 1 (
-  echo [INFO] Iniciando backend local...
+  echo [INFO] Iniciando backend local em segundo plano...
   if exist "%BACKEND_STDOUT%" del /q "%BACKEND_STDOUT%" >nul 2>nul
   if exist "%BACKEND_STDERR%" del /q "%BACKEND_STDERR%" >nul 2>nul
-  rem Inicia o Python diretamente, definindo explicitamente a pasta de trabalho.
+  if exist "%BACKEND_PIDFILE%" del /q "%BACKEND_PIDFILE%" >nul 2>nul
   set "MILECLIPS_PYTHON=%BACKEND_PYTHON%"
   set "MILECLIPS_BACKEND=%BACKEND_DIR%"
   set "MILECLIPS_STDOUT=%BACKEND_STDOUT%"
   set "MILECLIPS_STDERR=%BACKEND_STDERR%"
-  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; Start-Process -FilePath $env:MILECLIPS_PYTHON -ArgumentList 'main.py' -WorkingDirectory $env:MILECLIPS_BACKEND -WindowStyle Minimized -RedirectStandardOutput $env:MILECLIPS_STDOUT -RedirectStandardError $env:MILECLIPS_STDERR"
+  set "MILECLIPS_PIDFILE=%BACKEND_PIDFILE%"
+  powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath $env:MILECLIPS_PYTHON -ArgumentList 'main.py' -WorkingDirectory $env:MILECLIPS_BACKEND -WindowStyle Hidden -PassThru -RedirectStandardOutput $env:MILECLIPS_STDOUT -RedirectStandardError $env:MILECLIPS_STDERR; Set-Content -LiteralPath $env:MILECLIPS_PIDFILE -Value $p.Id"
   if errorlevel 1 (
     echo [ERRO] O Windows nao conseguiu iniciar o processo Python.
     pause
@@ -125,6 +126,7 @@ if not defined BACKEND_READY (
   if exist "%BACKEND_STDOUT%" type "%BACKEND_STDOUT%"
   echo.
   echo Os logs tambem estao salvos na pasta backend.
+  call :cleanup_backend
   pause
   exit /b 1
 )
@@ -133,6 +135,7 @@ powershell.exe -NoProfile -Command "$h=Get-Content -Raw '%TEMP%\mileclips-health
 if errorlevel 1 (
   echo [ERRO] Backend respondeu, mas FFmpeg ou FFprobe nao foi detectado.
   type "%TEMP%\mileclips-health.json"
+  call :cleanup_backend
   pause
   exit /b 1
 )
@@ -140,8 +143,17 @@ if errorlevel 1 (
 echo [OK] Backend, FFmpeg e FFprobe prontos.
 echo [INFO] Abrindo MileClips AI...
 call npm run dev
-if errorlevel 1 (
-  echo [ERRO] O aplicativo desktop nao iniciou corretamente.
-  pause
+set "APP_EXIT_CODE=%ERRORLEVEL%"
+call :cleanup_backend
+endlocal & exit /b %APP_EXIT_CODE%
+
+:cleanup_backend
+if exist "%BACKEND_PIDFILE%" (
+  set /p BACKEND_PID=<"%BACKEND_PIDFILE%"
+  if defined BACKEND_PID (
+    echo [INFO] Encerrando backend iniciado pelo MileClips AI...
+    taskkill /PID %BACKEND_PID% /T /F >nul 2>nul
+  )
+  del /q "%BACKEND_PIDFILE%" >nul 2>nul
 )
-endlocal
+exit /b 0
