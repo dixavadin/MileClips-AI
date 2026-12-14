@@ -106,17 +106,11 @@ if not defined BACKEND_READY (
   exit /b 1
 )
 
-findstr /c:"""ffmpeg"":true" "%TEMP%\mileclips-health.json" >nul
+powershell.exe -NoProfile -Command "$h=Get-Content -Raw \"%TEMP%\\mileclips-health.json\" | ConvertFrom-Json; if(-not $h.ffmpeg -or -not $h.ffprobe){exit 1}"
 if errorlevel 1 (
-  echo [ERRO] Backend iniciado, mas FFmpeg nao foi detectado.
+  echo [ERRO] Backend respondeu, mas FFmpeg ou FFprobe nao foi detectado.
   type "%TEMP%\mileclips-health.json"
-  pause
-  exit /b 1
-)
-findstr /c:"""ffprobe"":true" "%TEMP%\mileclips-health.json" >nul
-if errorlevel 1 (
-  echo [ERRO] Backend iniciado, mas FFprobe nao foi detectado.
-  type "%TEMP%\mileclips-health.json"
+  echo Confira se os dois executaveis estao no PATH.
   pause
   exit /b 1
 )
