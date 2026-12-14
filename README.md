@@ -23,7 +23,7 @@ O projeto inclui o submódulo oficial `vendor/sign-in-with-chatgpt-devkit`, fixa
 
 - Windows 10/11 64-bit.
 - Node.js 22.12 ou superior.
-- Python 3.10–3.12.
+- Python 3.11–3.12.
 - Git com suporte a submódulos.
 - FFmpeg e FFprobe no PATH.
 
