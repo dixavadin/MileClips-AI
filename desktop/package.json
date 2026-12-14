@@ -1,0 +1,25 @@
+{
+  "name": "mileclips-ai-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Editor desktop open source para criar cortes de vídeo com IA local.",
+  "main": "electron.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"vite --host 127.0.0.1\" \"wait-on http://127.0.0.1:5173 && electron .\"",
+    "build": "vite build",
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "latest",
+    "vite": "latest",
+    "react": "latest",
+    "react-dom": "latest",
+    "lucide-react": "^0.468.0"
+  },
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "concurrently": "^9.1.0",
+    "wait-on": "^8.0.1",
+    "typescript": "^5.7.2"
+  }
+}
