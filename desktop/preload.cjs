@@ -9,7 +9,7 @@ contextBridge.exposeInMainWorld('mileclips', {
     disconnect: () => ipcRenderer.invoke('mileclips:chatgpt:disconnect'),
     cancelSignIn: () => ipcRenderer.invoke('mileclips:chatgpt:cancel-sign-in'),
     openUsage: () => ipcRenderer.invoke('mileclips:chatgpt:usage-url'),
-    analyzeTranscript: (payload) => ipcRenderer.invoke('mileclips:chatgpt:analyze-transcript', payload),
+    analyzeCandidates: (payload) => ipcRenderer.invoke('mileclips:chatgpt:analyze-candidates', payload),
     onState: (callback) => {
       if (typeof callback !== 'function') return () => {};
       const listener = (_event, state) => callback(state);
