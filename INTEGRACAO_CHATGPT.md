@@ -85,3 +85,15 @@ O cofre de credenciais fica dentro do `userData` do Electron e é protegido pelo
 - [ ] Implementar Responses API com stream e tratamento dos limites.
 - [ ] Adicionar consentimento e painel de consumo/estado.
 - [ ] Testar com conta ChatGPT Go e confirmar uso elegível antes de declarar a integração concluída.
+
+
+## Pipeline de cortes com revisão humana (implementação inicial)
+
+O processamento agora é dividido em três fases:
+
+1. O backend Python analisa o vídeo, transcreve localmente com Faster-Whisper e monta até 3 candidatos por corte solicitado. O arquivo de vídeo nunca é enviado ao ChatGPT.
+2. A interface mostra os candidatos e permite seleção manual. A análise pelo ChatGPT é opcional e exige um checkbox de consentimento específico. Somente texto da transcrição, IDs e timestamps são enviados pelo IPC ao processo principal Electron.
+3. O Electron verifica a sessão individual, o escopo de uso direto, o modelo disponível e o consentimento; recebe recomendações estruturadas e valida os IDs. O usuário pode ajustar a seleção antes de confirmar.
+4. O endpoint local `POST /jobs/{id}/finalize` recebe apenas os IDs escolhidos. O backend renderiza localmente com FFmpeg.
+
+Sem ChatGPT, a seleção local continua funcionando. Sem consentimento, nenhuma transcrição é enviada à OpenAI. A renderização nunca é disparada automaticamente após a análise.
