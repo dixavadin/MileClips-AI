@@ -64,16 +64,27 @@ export default function App() {
     if (!selectedFile) return;
     setYoutubeCookiesBusy(true);
     setError('');
+    setYoutubeCookiesStatus('Validando e salvando arquivo de cookies...');
     try {
       const form = new FormData();
       form.append('file', selectedFile);
       const response = await fetch(API + '/settings/youtube-cookies', { method: 'POST', body: form });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar os cookies.');
-      setYoutubeCookiesStatus(result.message);
+      const responseText = await response.text();
+      let result = {};
+      try {
+        result = responseText ? JSON.parse(responseText) : {};
+      } catch {
+        throw new Error(`O backend retornou uma resposta inválida (HTTP ${response.status}).`);
+      }
+      if (!response.ok) {
+        const detail = typeof result.detail === 'string' ? result.detail : '';
+        throw new Error(detail || `Falha HTTP ${response.status} ao salvar os cookies.`);
+      }
+      setYoutubeCookiesStatus(result.message || 'Cookies do YouTube salvos neste computador.');
     } catch (err) {
-      setYoutubeCookiesStatus('Falha ao configurar cookies.');
-      setError(err.message || 'Não foi possível configurar os cookies do YouTube.');
+      const message = err?.message || 'Não foi possível configurar os cookies do YouTube.';
+      setYoutubeCookiesStatus(`Falha ao configurar cookies: ${message}`);
+      setError(message);
     } finally {
       setYoutubeCookiesBusy(false);
     }
