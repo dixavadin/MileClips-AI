@@ -1,4 +1,5 @@
-const { app, BrowserWindow, ipcMain, shell, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, safeStorage, dialog } = require('electron');
+const fs = require('node:fs/promises');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
@@ -89,6 +90,27 @@ async function accountAction(action) {
 }
 
 function installIpc() {
+  handle('clips:download', async (filename) => {
+    if (typeof filename !== 'string' || !/^[a-f0-9]{12}_corte_[0-9]{2}\\.mp4$/.test(filename)) {
+      throw new Error('Nome de corte inválido.');
+    }
+    const save = await dialog.showSaveDialog(mainWindow, {
+      title: 'Salvar corte do MileClips AI',
+      defaultPath: path.join(app.getPath('downloads'), filename),
+      buttonLabel: 'Salvar',
+      filters: [{ name: 'Vídeo MP4', extensions: ['mp4'] }]
+    });
+    if (save.canceled || !save.filePath) return { canceled: true };
+    const response = await fetch('http://127.0.0.1:8765/outputs/' + encodeURIComponent(filename) + '/download');
+    if (!response.ok) {
+      const detail = await response.text().catch(() => '');
+      throw new Error('Backend não conseguiu entregar o corte (HTTP ' + response.status + '). ' + detail.slice(0, 300));
+    }
+    const bytes = Buffer.from(await response.arrayBuffer());
+    if (!bytes.length) throw new Error('O backend retornou um arquivo vazio.');
+    await fs.writeFile(save.filePath, bytes);
+    return { canceled: false, path: save.filePath, bytes: bytes.length };
+  });
   handle('chatgpt:get-state', async () => {
     await refreshAccountState();
     return { session, profiles, models, accountBusy };
