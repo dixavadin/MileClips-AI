@@ -193,7 +193,7 @@ function createSplashWindow() {
     body{display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 18% 12%,#401020 0,transparent 42%),radial-gradient(ellipse at 85% 90%,#071f49 0,transparent 48%),#080d1b;color:#fff;font-family:Segoe UI,Arial,sans-serif}
     .wrap{width:100%;padding:42px 54px;text-align:center}.mark{width:122px;height:122px;margin:0 auto 15px;filter:drop-shadow(0 0 18px #ff263b88)}
     h1{font-size:42px;letter-spacing:-1.8px;margin:0;font-weight:800}.ai{color:#ff3548}.tag{font-size:11px;letter-spacing:4px;margin-top:10px;color:#dce6f7}
-    .status{font-size:17px;margin:48px 0 18px;color:#f2f4fa}.track{height:7px;border-radius:8px;background:#30374d;overflow:hidden}
+    .status{font-size:17px;margin:58px 0 18px;color:#f2f4fa}.track{height:7px;border-radius:8px;background:#30374d;overflow:hidden}
     .bar{height:100%;width:35%;border-radius:8px;background:linear-gradient(90deg,#f21f3b,#ff6573);box-shadow:0 0 14px #ff314f;animation:load 2.4s ease-in-out infinite alternate}
     @keyframes load{from{width:18%}to{width:82%}}
   </style></head><body><main class="wrap">
@@ -205,7 +205,7 @@ function createSplashWindow() {
       <path d="M58 48l25 16-25 16z" fill="white"/>
       <path d="M17 48h10m-10 16h10m74-16h10m-10 16h10" stroke="#39a9ff" stroke-width="5" stroke-linecap="round"/>
     </svg>
-    <h1>MileClips <span class="ai">AI</span></h1><div class="tag">CORTES INTELIGENTES DE VÍDEOS</div>
+    <h1>MileClips</h1>
     <div class="status">Iniciando MileClips...</div><div class="track"><div class="bar"></div></div>
   </main></body></html>`;
   splash.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(markup));
