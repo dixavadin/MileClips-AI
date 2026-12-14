@@ -16,7 +16,7 @@ export default function App() {
   const [max, setMax] = useState(60);
   const [language, setLanguage] = useState('pt');
   const [captions, setCaptions] = useState(true);
-  const [face, setFace] = useState(true);
+  const [blurBackground, setBlurBackground] = useState(true);
   const [music, setMusic] = useState(true);
   const [job, setJob] = useState(null);
   const [previewClipIndex, setPreviewClipIndex] = useState(0);
@@ -105,6 +105,7 @@ export default function App() {
     setBusy(true);
     setJob(null);
     setPreviewClipIndex(0);
+    setPreviewCandidateId(null);
     try {
       let fileName = null;
       if (file) {
@@ -127,7 +128,7 @@ export default function App() {
           min_seconds: Number(min),
           max_seconds: Number(max),
           captions: captions,
-          face_tracking: face,
+          face_tracking: blurBackground,
           music: music,
           language: language
         })
@@ -297,7 +298,7 @@ export default function App() {
               </div>
               <div className="toggles">
                 <Toggle icon={<Subtitles />} title="Legendas inteligentes" desc="Transcrição e legendas sincronizadas" value={captions} set={setCaptions} />
-                <Toggle icon={<ScanFace />} title="Enquadramento facial" desc="Detecta o rosto e ajusta o vídeo vertical" value={face} set={setFace} />
+                <Toggle icon={<ScanFace />} title="Fundo desfocado" desc="Preenche o formato 9:16 sem cortar a imagem original" value={blurBackground} set={setBlurBackground} />
                 <Toggle icon={<Music2 />} title="Trilha sonora" desc="Usa uma faixa local em assets/music" value={music} set={setMusic} />
               </div>
             </div>
