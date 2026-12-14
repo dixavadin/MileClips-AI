@@ -105,7 +105,8 @@ function installIpc() {
     await shell.openExternal('https://chatgpt.com/settings/usage');
     return true;
   });
-  handle('chatgpt:analyze-candidates', async ({ candidates }) => {
+  handle('chatgpt:analyze-candidates', async ({ candidates, consent }) => {
+    if (consent !== true) throw new Error('Consentimento explícito obrigatório antes do envio à OpenAI.');
     if (!Array.isArray(candidates) || candidates.length < 1 || candidates.length > 20) {
       throw new Error('Lista de candidatos inválida.');
     }
@@ -117,10 +118,14 @@ function installIpc() {
     if (!selectedModel || !available.some((item) => item.slug === selectedModel)) {
       throw new Error('Nenhum modelo autorizado está disponível para esta conta.');
     }
-    const safeCandidates = candidates.map((item) => ({
-      id: item.id, start: item.start, end: item.end, duration: item.duration,
-      transcript: String(item.text || '').slice(0, 1800)
-    }));
+    const safeCandidates = candidates.map((item) => {
+      if (!Number.isInteger(item.id) || !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start) {
+        throw new Error('Um dos candidatos possui timestamps inválidos.');
+      }
+      return { id: item.id, start: item.start, end: item.end, duration: item.duration,
+        transcript: String(item.text || '').slice(0, 1800) };
+    });
+    if (JSON.stringify(safeCandidates).length > 45000) throw new Error('A transcrição é muito extensa para envio.');
     const result = await chatgpt.streamResponse({
       model: selectedModel,
       input: JSON.stringify(safeCandidates),
