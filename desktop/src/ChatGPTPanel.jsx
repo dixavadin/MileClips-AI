@@ -7,10 +7,6 @@ export default function ChatGPTPanel() {
   const [state, setState] = useState({ session: { status: 'disconnected', sharing: false }, profiles: [], models: [], accountBusy: false });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [model, setModel] = useState('');
-  const [sampleText, setSampleText] = useState('');
-  const [analysis, setAnalysis] = useState('');
-  const [analyzing, setAnalyzing] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -21,10 +17,6 @@ export default function ChatGPTPanel() {
     const unsubscribe = client.onState((value) => { if (active) setState(value); });
     return () => { active = false; unsubscribe?.(); };
   }, []);
-
-  useEffect(() => {
-    if (state.models?.length && !state.models.some((item) => item.slug === model)) setModel(state.models[0].slug);
-  }, [state.models, model]);
 
   const run = async (action) => {
     setError(''); setNotice('');
@@ -41,15 +33,6 @@ export default function ChatGPTPanel() {
     return (user.length <= 2 ? user[0] + '*' : user.slice(0, 2) + '***') + '@' + domain;
   };
   const label = identity.email ? maskEmail(identity.email) : (identity.name || session.profileLabel || 'Conta conectada');
-
-  const analyze = async () => {
-    setAnalyzing(true); setError(''); setAnalysis('');
-    try {
-      const result = await api().analyzeTranscript({ transcript: sampleText, model });
-      setAnalysis(result.text);
-    } catch (err) { setError(err.message || 'Falha na análise.'); }
-    finally { setAnalyzing(false); }
-  };
 
   return (
     <div className="panel chatgptPanel">
@@ -70,21 +53,6 @@ export default function ChatGPTPanel() {
           </div>
           {!session.sharing && (
             <div className="planWarning"><AlertTriangle size={16} /><span>Esta conta não concedeu a permissão de uso do plano. A análise GPT permanece bloqueada. A elegibilidade do plano Go precisa ser confirmada.</span></div>
-          )}
-          {session.sharing && (
-            <div className="gptTest">
-              <label htmlFor="chatgpt-model">MODELO DISPONÍVEL</label>
-              <select id="chatgpt-model" value={model} onChange={(event) => setModel(event.target.value)}>
-                {(state.models || []).map((item) => <option key={item.slug} value={item.slug}>{item.displayName || item.slug}</option>)}
-              </select>
-              <label htmlFor="gpt-test-text">TESTAR ANÁLISE DE TRANSCRIÇÃO</label>
-              <textarea id="gpt-test-text" value={sampleText} onChange={(event) => setSampleText(event.target.value)}
-                placeholder="Cole aqui um trecho de transcrição para testar a seleção inteligente..." />
-              <button className="connectChatGPT" disabled={analyzing || !sampleText.trim() || !model} onClick={analyze}>
-                {analyzing ? 'Analisando...' : 'Analisar com ChatGPT'}
-              </button>
-              {analysis && <pre className="analysisResult">{analysis}</pre>}
-            </div>
           )}
           <div className="accountActions">
             <button onClick={() => run(() => api().addAccount())} disabled={state.accountBusy}><Plus size={15} /> Adicionar conta</button>
