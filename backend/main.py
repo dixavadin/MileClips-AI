@@ -12,6 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output"
 INPUTS = ROOT / "inputs"
 MUSIC = ROOT / "assets" / "music"
+# Cookies are private local credentials; keep them outside the repository.
+if os.name == "nt":
+    USER_DATA = Path(os.getenv("APPDATA", str(Path.home()))) / "MileClips AI"
+else:
+    USER_DATA = Path.home() / ".config" / "MileClips AI"
+USER_DATA.mkdir(parents=True, exist_ok=True)
+YOUTUBE_COOKIES = USER_DATA / "youtube_cookies.txt"
 for folder in (OUTPUT, INPUTS, MUSIC):
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -65,12 +72,16 @@ def probe(path: Path) -> dict:
 def download_source(url: str, jobdir: Path) -> Path:
     # yt-dlp deve ser usado somente com conteúdo que o usuário tem autorização para baixar.
     template = str(jobdir / "source.%(ext)s")
-    run([
+    command = [
         sys.executable, "-m", "yt_dlp", "--no-playlist",
         "--js-runtimes", "node",
         "-f", "bv*[height<=1080]+ba/b[height<=1080]",
-        "--merge-output-format", "mp4", "-o", template, url
-    ], timeout=7200)
+        "--merge-output-format", "mp4", "-o", template
+    ]
+    if YOUTUBE_COOKIES.is_file():
+        command += ["--cookies", str(YOUTUBE_COOKIES)]
+    command.append(url)
+    run(command, timeout=7200)
     found = [p for p in jobdir.glob("source.*") if p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")]
     if not found:
         raise RuntimeError("Download não gerou arquivo de vídeo. Verifique a URL e suas permissões.")
@@ -431,6 +442,41 @@ def health():
 @app.get("/music")
 def music_list():
     return {"tracks": [path.name for path in MUSIC.iterdir() if path.suffix.lower() in (".mp3", ".wav", ".m4a")]}
+
+
+@app.get("/settings/youtube-cookies")
+def youtube_cookies_status():
+    return {"configured": YOUTUBE_COOKIES.is_file(),
+            "message": "Cookies locais configurados." if YOUTUBE_COOKIES.is_file()
+            else "Nenhum arquivo de cookies configurado."}
+
+
+@app.post("/settings/youtube-cookies")
+async def upload_youtube_cookies(file: UploadFile = File(...)):
+    if Path(file.filename or "").suffix.lower() != ".txt":
+        raise HTTPException(400, "Selecione um arquivo .txt exportado no formato Netscape.")
+    raw = await file.read(5 * 1024 * 1024 + 1)
+    if len(raw) > 5 * 1024 * 1024:
+        raise HTTPException(413, "O arquivo de cookies excede 5 MB.")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise HTTPException(400, "O arquivo precisa estar em texto UTF-8.") from exc
+    if "youtube.com" not in content.lower() or not any(
+        marker in content for marker in ("# Netscape HTTP Cookie File", "# HTTP Cookie File")
+    ):
+        raise HTTPException(400, "Arquivo inválido. Exporte os cookies no formato Netscape e inclua cookies do YouTube.")
+    temporary = YOUTUBE_COOKIES.with_suffix(".tmp")
+    temporary.write_text(content, encoding="utf-8", newline="\\n")
+    temporary.replace(YOUTUBE_COOKIES)
+    return {"configured": True, "message": "Cookies do YouTube salvos somente neste computador."}
+
+
+@app.delete("/settings/youtube-cookies")
+def delete_youtube_cookies():
+    if YOUTUBE_COOKIES.exists():
+        YOUTUBE_COOKIES.unlink()
+    return {"configured": False, "message": "Cookies locais removidos."}
 
 
 @app.post("/upload")
