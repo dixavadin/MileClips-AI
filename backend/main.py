@@ -303,10 +303,15 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
 
 @app.get("/health")
 def health():
+    ffmpeg_ok = shutil.which("ffmpeg") is not None
+    ffprobe_ok = shutil.which("ffprobe") is not None
+    missing = [name for name, available in (("FFmpeg", ffmpeg_ok), ("FFprobe", ffprobe_ok)) if not available]
     return {
-        "status": "ok", "app": "MileClips AI", "local": True,
-        "ffmpeg": shutil.which("ffmpeg") is not None,
-        "ffprobe": shutil.which("ffprobe") is not None
+        "status": "ok" if not missing else "degraded",
+        "app": "MileClips AI", "local": True,
+        "ffmpeg": ffmpeg_ok, "ffprobe": ffprobe_ok,
+        "missing": missing,
+        "message": "Backend pronto." if not missing else "Dependências ausentes: " + ", ".join(missing)
     }
 
 
