@@ -50,3 +50,5 @@
 .secondaryAction{width:100%;min-height:37px;border:1px solid #6251a8;border-radius:8px;background:#211d3b;color:#c9bdff;font-size:10px;font-weight:700;cursor:pointer}
 .secondaryAction:disabled{opacity:.45;cursor:not-allowed}
 .reviewGenerate{margin-top:9px;height:43px}
+
+.previewVideo{display:block;width:185px;height:327px;object-fit:contain;background:#000;border:5px solid #30364b;border-radius:25px;margin:20px auto 17px;box-shadow:0 18px 35px #0007}.previewClipButton{border:0;cursor:pointer;flex-shrink:0}.downloadClip{display:grid;place-items:center;color:#9b91df;padding:6px;text-decoration:none;border-radius:6px}.downloadClip:hover{background:#29234a;color:#fff}
