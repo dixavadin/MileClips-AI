@@ -1,0 +1,30 @@
+name: MileClips CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  desktop-build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12'
+          cache: npm
+      - name: Install workspaces
+        run: npm install
+      - name: Verify Electron main and preload syntax
+        run: |
+          node --check desktop/electron.cjs
+          node --check desktop/preload.cjs
+      - name: Build official ChatGPT local SDK and desktop UI
+        run: npm run build
