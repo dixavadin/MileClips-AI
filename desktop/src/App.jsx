@@ -21,6 +21,7 @@ export default function App() {
   const [job, setJob] = useState(null);
   const [previewClipIndex, setPreviewClipIndex] = useState(0);
   const [previewCandidateId, setPreviewCandidateId] = useState(null);
+  const [candidatePreviewError, setCandidatePreviewError] = useState('');
   const [gptAccess, setGptAccess] = useState({ available: false, reason: 'Verificando permissões da conta ChatGPT...' });
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewError, setPreviewError] = useState('');
@@ -363,11 +364,13 @@ export default function App() {
                     return <div className="candidatePreview">
                       <div className="candidatePreviewHeading"><b>Prévia do trecho {candidate.id + 1}</b><span>{candidate.start}s – {candidate.end}s</span></div>
                       <video key={job.id + '-' + candidate.id} className="candidatePreviewVideo"
-                        src={API + '/jobs/' + encodeURIComponent(job.id) + '/source'}
+                        src={API + '/jobs/' + encodeURIComponent(job.id) + '/candidates/' + candidate.id + '/preview'}
                         controls playsInline preload="metadata"
-                        onLoadedMetadata={(event) => { event.currentTarget.currentTime = candidate.start; }}
-                        onTimeUpdate={(event) => { if (event.currentTarget.currentTime >= candidate.end) event.currentTarget.pause(); }} />
-                      <small>O vídeo original é reproduzido somente no intervalo deste candidato.</small>
+                        onLoadStart={() => setCandidatePreviewError('')}
+                        onError={() => setCandidatePreviewError('Não foi possível carregar a prévia deste trecho. Verifique o backend e o FFmpeg.')} />
+                      {candidatePreviewError
+                        ? <small className="error">{candidatePreviewError}</small>
+                        : <small>Prévia do trecho selecionado, com áudio original.</small>}
                     </div>;
                   })()}
                   {job.candidates?.map((candidate) => {
