@@ -42,24 +42,16 @@ Se já clonou sem submódulos:
 git submodule update --init --recursive
 ```
 
-Instale as dependências JavaScript na raiz e inicie o desktop:
+Na primeira execução, instale as dependências e crie o atalho de inicialização:
 
 ```powershell
 npm install
-npm run dev
+.\\criar_atalho_mileclips.bat
 ```
 
-Em outro terminal, inicie o backend local:
+Depois, use o ícone **MileClips AI** criado na Área de Trabalho. Ele inicia o backend Python, verifica FFmpeg/FFprobe, aguarda a API responder e abre a interface. Se as dependências Python ainda não estiverem instaladas, o inicializador prepara o ambiente virtual e instala `backend/requirements.txt` automaticamente.
 
-```powershell
-cd backend
-py -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python main.py
-```
-
-Alternativamente, use `iniciar_backend.bat` e `iniciar_desktop.bat`.
+Também é possível iniciar pelo arquivo `iniciar_mileclips.bat` na raiz do projeto. Para desenvolvimento manual, execute `npm run dev` na raiz e `python main.py` dentro de `backend` em outro terminal.
 
 ## Funcionalidades atuais
 
