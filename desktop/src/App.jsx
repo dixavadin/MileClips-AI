@@ -332,8 +332,8 @@ export default function App() {
             <div className="tip">
               <div className="tipIcon"><Sparkles size={18} /></div>
               <div>
-                <b>ChatGPT: integração em desenvolvimento</b>
-                <p>O pipeline local continua independente. A conexão oficial será opcional e só enviará transcrições para análise após seu consentimento.</p>
+                <b>ChatGPT: análise opcional dos candidatos</b>
+                <p>O vídeo e a renderização permanecem locais. A análise textual só é enviada à OpenAI quando você autoriza na etapa de revisão.</p>
               </div>
             </div>
           </section>
