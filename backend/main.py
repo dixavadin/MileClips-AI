@@ -37,8 +37,6 @@ class ProcessRequest(BaseModel):
     source: Optional[str] = None
     file_name: Optional[str] = None
     clips: int = Field(default=5, ge=1, le=20)
-    min_seconds: int = Field(default=20, ge=10, le=180)
-    max_seconds: int = Field(default=60, ge=15, le=180)
     captions: bool = True
     face_tracking: bool = True
     music: bool = False
@@ -375,9 +373,7 @@ def process_job(job_id: str, request: ProcessRequest):
         if not transcript:
             raise RuntimeError("A transcrição local não foi obtida. Verifique o áudio, o idioma e a instalação do Whisper.")
         job["progress"] = 35
-        candidates = choose_segments(info["duration"], transcript, min(request.clips * 3, 20), request.min_seconds, request.max_seconds)
-        if not candidates:
-            raise RuntimeError("Não foi possível encontrar trechos válidos neste vídeo.")
+        candidates = []
         for index, item in enumerate(candidates):
             item.update(id=index, start=round(float(item["start"]), 2), end=round(float(item["end"]), 2))
             item["duration"] = round(item["end"] - item["start"], 2)
@@ -395,8 +391,9 @@ def process_job(job_id: str, request: ProcessRequest):
         job["_request"] = request.model_dump()
         job["_music"] = str(music) if music and request.music else None
         job.update(status="review_required", progress=45,
-                   message="Transcrição concluída. Preparando a seleção automática do ChatGPT.",
+                   message="Transcrição concluída. O ChatGPT vai identificar os assuntos e definir a duração de cada corte.",
                    candidates=candidates, requested_clips=request.clips,
+                   transcript=transcript, source_duration=info["duration"],
                    source_name=source.name, transcript_available=bool(transcript))
     except Exception as exc:
         job.update(status="error", error=str(exc), message="Falha na análise local")
@@ -565,17 +562,34 @@ def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
     job = JOBS[job_id]
     if job.get("status") != "review_required":
         raise HTTPException(409, "Este projeto não está aguardando seleção.")
-    ids = payload.get("candidate_ids")
-    if not isinstance(ids, list) or not ids or len(ids) > 20 or any(type(value) is not int for value in ids):
-        raise HTTPException(400, "Lista de candidatos inválida.")
-    valid = {item["id"] for item in job.get("candidates", [])}
-    if len(set(ids)) != len(ids) or not set(ids).issubset(valid):
-        raise HTTPException(400, "A seleção contém candidatos inválidos.")
-    if len(ids) > job.get("requested_clips", 20):
-        raise HTTPException(400, "A seleção excede a quantidade configurada.")
-    job.update(status="rendering", progress=45, message="Renderizando cortes selecionados")
-    background_tasks.add_task(render_selected_job, job_id, ids)
-    return {"id": job_id, "status": "rendering", "candidate_ids": ids}
+    clips = payload.get("clips")
+    if not isinstance(clips, list) or not clips or len(clips) > 20:
+        raise HTTPException(400, "Lista de cortes inválida.")
+    if len(clips) != job.get("requested_clips"):
+        raise HTTPException(400, "A quantidade de cortes enviados difere da quantidade solicitada.")
+    duration = float(job.get("_info", {}).get("duration", 0))
+    transcript = job.get("_transcript", [])
+    validated = []
+    for index, clip in enumerate(clips):
+        if not isinstance(clip, dict):
+            raise HTTPException(400, "Formato de corte inválido.")
+        start, end = clip.get("start"), clip.get("end")
+        if not isinstance(start, (int, float)) or not isinstance(end, (int, float)):
+            raise HTTPException(400, "Os timestamps precisam ser numéricos.")
+        if start < 0 or end <= start or end > duration + 0.5 or end - start < 5:
+            raise HTTPException(400, "Intervalo de corte inválido ou curto demais para preservar o contexto.")
+        text = " ".join(item["text"] for item in transcript if item["start"] < end and item["end"] > start)
+        validated.append({"id": index, "start": round(float(start), 2), "end": round(float(end), 2),
+                          "duration": round(float(end - start), 2), "text": text[:1800],
+                          "score": int(clip.get("score", 80))})
+    validated.sort(key=lambda item: item["start"])
+    for previous, current in zip(validated, validated[1:]):
+        if current["start"] < previous["end"]:
+            raise HTTPException(400, "Os cortes selecionados se sobrepõem.")
+    job["candidates"] = validated
+    job.update(status="rendering", progress=45, message="ChatGPT definiu os assuntos e a duração. Renderizando cortes completos.")
+    background_tasks.add_task(render_selected_job, job_id, [item["id"] for item in validated])
+    return {"id": job_id, "status": "rendering", "clips": len(validated)}
 
 
 @app.get("/outputs")
