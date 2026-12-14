@@ -234,18 +234,23 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
-                transcript: list, music: Optional[Path], center: Optional[float]):
+                transcript: list, music: Optional[Path], blur_background: bool):
     start, end = clip["start"], clip["end"]
     width, height = info["width"], info["height"]
-    # Preserve the entire source frame. Fill unused space with a blurred duplicate,
-    # instead of cropping the sides/top of the original video.
-    video_graph = (
-        "[0:v]split=2[bg][fg];"
-        "[bg]scale=1080:1920:force_original_aspect_ratio=increase,"
-        "crop=1080:1920,boxblur=24:12[bgblur];"
-        "[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fgfit];"
-        "[bgblur][fgfit]overlay=(W-w)/2:(H-h)/2,setsar=1"
-    )
+    # Never crop the original image. Optional blurred fill uses a duplicate behind it.
+    if blur_background:
+        video_graph = (
+            "[0:v]split=2[bg][fg];"
+            "[bg]scale=1080:1920:force_original_aspect_ratio=increase,"
+            "crop=1080:1920,boxblur=24:12[bgblur];"
+            "[fg]scale=1080:1920:force_original_aspect_ratio=decrease[fgfit];"
+            "[bgblur][fgfit]overlay=(W-w)/2:(H-h)/2,setsar=1"
+        )
+    else:
+        video_graph = (
+            "[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
+            "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
+        )
     clip_subtitles = [
         {"start": max(0, item["start"] - start), "end": min(end - start, item["end"] - start), "text": item["text"]}
         for item in transcript if item["start"] < end and item["end"] > start
@@ -339,10 +344,9 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
         selected = [item for item in job["candidates"] if item["id"] in candidate_ids]
         results = []
         for index, clip in enumerate(selected, 1):
-            center = face_center(source, clip["start"], clip["end"], info["width"], info["height"]) if request.face_tracking else None
-            score = viral_score(clip.get("text", ""), clip["end"] - clip["start"], center is not None)
+            score = viral_score(clip.get("text", ""), clip["end"] - clip["start"], False)
             destination = OUTPUT / f"{job_id}_corte_{index:02d}.mp4"
-            render_clip(source, clip, destination, info, request.captions, transcript, music, center)
+            render_clip(source, clip, destination, info, request.captions, transcript, music, request.face_tracking)
             results.append({"name": destination.name,
                 "url": f"/outputs/{destination.name}",
                 "download_url": f"/outputs/{destination.name}/download",
