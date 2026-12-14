@@ -20,6 +20,10 @@ export default function App() {
   const [music, setMusic] = useState(true);
   const [job, setJob] = useState(null);
   const [previewClipIndex, setPreviewClipIndex] = useState(0);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewError, setPreviewError] = useState('');
+  const [downloadBusy, setDownloadBusy] = useState('');
+  const [downloadMessage, setDownloadMessage] = useState('');
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -41,6 +45,40 @@ export default function App() {
       .catch(() => { if (active) setHealth({ status: 'offline' }); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    const clip = job?.status === 'completed' ? job?.clips?.[previewClipIndex] : null;
+    if (!clip) {
+      setPreviewUrl('');
+      setPreviewError('');
+      return undefined;
+    }
+    let active = true;
+    let objectUrl = '';
+    setPreviewUrl('');
+    setPreviewError('Carregando prévia...');
+    fetch(API + (clip.url || ('/outputs/' + encodeURIComponent(clip.name))))
+      .then(async (response) => {
+        if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + await response.text());
+        const blob = await response.blob();
+        if (!blob.size) throw new Error('O arquivo recebido está vazio.');
+        return blob;
+      })
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (active) {
+          setPreviewUrl(objectUrl);
+          setPreviewError('');
+        }
+      })
+      .catch((err) => {
+        if (active) setPreviewError('Não foi possível carregar a prévia: ' + (err.message || 'erro desconhecido'));
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [job?.status, job?.clips, previewClipIndex]);
 
   useEffect(() => {
     if (!job?.id || ['completed', 'error'].includes(job.status)) return undefined;
@@ -130,6 +168,22 @@ export default function App() {
       setJob((current) => ({ ...current, status: 'rendering', progress: 45, message: 'Renderizando os cortes selecionados' }));
     } catch (err) { setError(err.message || 'Não foi possível iniciar a renderização.'); }
     finally { setBusy(false); }
+  };
+
+  const downloadClip = async (clip) => {
+    setDownloadBusy(clip.name);
+    setDownloadMessage('');
+    setError('');
+    try {
+      if (!window.mileclips?.downloadClip) throw new Error('Atualize e reinicie o aplicativo para habilitar o download seguro.');
+      const result = await window.mileclips.downloadClip(clip.name);
+      if (result?.canceled) return;
+      setDownloadMessage('Corte salvo em: ' + result.path);
+    } catch (err) {
+      setError(err.message || 'Não foi possível salvar o corte.');
+    } finally {
+      setDownloadBusy('');
+    }
   };
 
   const copyPath = async (path) => {
@@ -263,9 +317,9 @@ export default function App() {
               </div>
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
-                  <video className="previewVideo" key={job.clips[previewClipIndex]?.name}
-                    src={API + "/outputs/" + encodeURIComponent(job.clips[previewClipIndex]?.name || "")}
-                    controls playsInline preload="metadata" />
+                  previewUrl ? <video className="previewVideo" key={job.clips[previewClipIndex]?.name}
+                    src={previewUrl} controls playsInline preload="metadata" />
+                    : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
                 ) : (
                   <div className="phoneScreen">
                     <div className="playCircle"><Play fill="currentColor" /></div>
@@ -325,13 +379,15 @@ export default function App() {
                 </div>
               )}
               {job?.error && <p className="error">{job.error}</p>}
+              {downloadMessage && <p className="chatNotice">{downloadMessage}</p>}
               {job?.clips?.length > 0 && <div className="clipList">
                 {job.clips.map((clip, index) => <div className="clip" key={clip.name}>
                   <button className="clipIcon previewClipButton" title="Reproduzir na prévia" onClick={() => setPreviewClipIndex(index)}><Play size={16} fill="currentColor" /></button>
                   <div className="clipInfo"><b>Corte {String(index + 1).padStart(2, '0')}</b>
                     <small>{clip.duration}s · {clip.start}s – {clip.end}s</small></div>
                   <div className="score"><Zap size={13} />{clip.viral_score}</div>
-                  <a className="downloadClip" title="Baixar corte" href={API + (clip.download_url || ("/outputs/" + encodeURIComponent(clip.name) + "/download"))}><Download size={16} /></a>
+                  <button className="downloadClip" type="button" title="Baixar corte" disabled={downloadBusy === clip.name}
+                    onClick={() => downloadClip(clip)}>{downloadBusy === clip.name ? <Loader2 className="spin" size={16} /> : <Download size={16} />}</button>
                 </div>)}
               </div>}
             </div>
