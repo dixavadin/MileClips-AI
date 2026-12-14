@@ -91,7 +91,7 @@ async function accountAction(action) {
 
 function installIpc() {
   handle('clips:download', async (filename) => {
-    if (typeof filename !== 'string' || !/^[a-f0-9]{12}_corte_[0-9]{2}\\.mp4$/.test(filename)) {
+    if (typeof filename !== 'string' || !/^[a-f0-9]{12}_corte_[0-9]{2}\.mp4$/.test(filename)) {
       throw new Error('Nome de corte inválido.');
     }
     const save = await dialog.showSaveDialog(mainWindow, {
