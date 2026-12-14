@@ -64,6 +64,7 @@ def download_source(url: str, jobdir: Path) -> Path:
     template = str(jobdir / "source.%(ext)s")
     run([
         sys.executable, "-m", "yt_dlp", "--no-playlist",
+        "--js-runtimes", "node",
         "-f", "bv*[height<=1080]+ba/b[height<=1080]",
         "--merge-output-format", "mp4", "-o", template, url
     ], timeout=7200)
