@@ -237,44 +237,65 @@ def process_job(job_id: str, request: ProcessRequest):
             if not source.exists() or source.parent != INPUTS:
                 raise RuntimeError("Arquivo enviado não encontrado.")
         elif request.source:
-            if not re.match(r"^https?://(www\.)?(youtube\.com|youtu\.be)/", request.source):
+            if not re.match(r"^https?://(www\\.)?(youtube\\.com|youtu\\.be)/", request.source):
                 raise RuntimeError("Informe uma URL válida do YouTube.")
             source = download_source(request.source, job_dir)
         else:
             raise RuntimeError("Selecione um arquivo ou informe uma URL.")
-
         job["progress"] = 10
-        job["message"] = "Analisando vídeo"
+        job["message"] = "Analisando vídeo e transcrevendo localmente"
         info = probe(source)
         transcript = transcribe(source, request.language) if request.captions else []
         job["progress"] = 35
-        job["message"] = "Selecionando melhores momentos"
-        clips = choose_segments(info["duration"], transcript, request.clips, request.min_seconds, request.max_seconds)
-
+        candidates = choose_segments(info["duration"], transcript, min(request.clips * 3, 20), request.min_seconds, request.max_seconds)
+        if not candidates:
+            raise RuntimeError("Não foi possível encontrar trechos válidos neste vídeo.")
+        for index, item in enumerate(candidates):
+            item.update(id=index, start=round(float(item["start"]), 2), end=round(float(item["end"]), 2))
+            item["duration"] = round(item["end"] - item["start"], 2)
+            item["score"] = int(item.get("score", 50))
+            item["text"] = item.get("text", "")[:1800]
         music = Path(request.music_file) if request.music_file else None
         if request.music and not music:
             tracks = list(MUSIC.glob("*.mp3")) + list(MUSIC.glob("*.wav")) + list(MUSIC.glob("*.m4a"))
             music = tracks[0] if tracks else None
         if music and MUSIC not in music.resolve().parents:
             raise RuntimeError("A trilha precisa estar dentro de assets/music.")
+        job["_source"] = str(source)
+        job["_info"] = info
+        job["_transcript"] = transcript
+        job["_request"] = request.model_dump()
+        job["_music"] = str(music) if music and request.music else None
+        job.update(status="review_required", progress=45,
+                   message="Candidatos prontos. Revise e escolha os cortes.",
+                   candidates=candidates, requested_clips=request.clips,
+                   source_name=source.name, transcript_available=bool(transcript))
+    except Exception as exc:
+        job.update(status="error", error=str(exc), message="Falha na análise local")
 
+
+def render_selected_job(job_id: str, candidate_ids: list[int]):
+    job = JOBS[job_id]
+    try:
+        request = ProcessRequest(**job["_request"])
+        source, info, transcript = Path(job["_source"]), job["_info"], job["_transcript"]
+        music = Path(job["_music"]) if job.get("_music") else None
+        selected = [item for item in job["candidates"] if item["id"] in candidate_ids]
         results = []
-        for index, clip in enumerate(clips, 1):
+        for index, clip in enumerate(selected, 1):
             center = face_center(source, clip["start"], clip["end"], info["width"], info["height"]) if request.face_tracking else None
-            clip["score"] = viral_score(clip.get("text", ""), clip["end"] - clip["start"], center is not None)
+            score = viral_score(clip.get("text", ""), clip["end"] - clip["start"], center is not None)
             destination = OUTPUT / f"{job_id}_corte_{index:02d}.mp4"
-            render_clip(source, clip, destination, info, request.captions, transcript, music if request.music else None, center)
-            results.append({
-                "name": destination.name, "path": str(destination),
+            render_clip(source, clip, destination, info, request.captions, transcript, music, center)
+            results.append({"name": destination.name, "path": str(destination),
                 "start": round(clip["start"], 1), "end": round(clip["end"], 1),
                 "duration": round(clip["end"] - clip["start"], 1),
-                "viral_score": clip["score"], "transcript": clip.get("text", "")[:500]
-            })
-            job["progress"] = 35 + int(60 * index / len(clips))
-            job["message"] = f"Editando corte {index}/{len(clips)}"
-        job.update(status="completed", progress=100, message="Concluído", clips=results, source_name=source.name)
+                "viral_score": score, "transcript": clip.get("text", "")[:500]})
+            job["progress"] = 45 + int(55 * index / len(selected))
+            job["message"] = f"Renderizando corte {index}/{len(selected)}"
+        job.update(status="completed", progress=100, message="Cortes renderizados", clips=results)
     except Exception as exc:
-        job.update(status="error", error=str(exc), message="Falha no processamento")
+        job.update(status="error", error=str(exc), message="Falha ao renderizar os cortes")
 
 
 @app.get("/health")
@@ -315,7 +336,27 @@ def create_job(request: ProcessRequest, background_tasks: BackgroundTasks):
 def get_job(job_id: str):
     if job_id not in JOBS:
         raise HTTPException(404, "Processamento não encontrado.")
-    return JOBS[job_id]
+    return {key: value for key, value in JOBS[job_id].items() if not key.startswith("_")}
+
+
+@app.post("/jobs/{job_id}/finalize")
+def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
+    if job_id not in JOBS:
+        raise HTTPException(404, "Processamento não encontrado.")
+    job = JOBS[job_id]
+    if job.get("status") != "review_required":
+        raise HTTPException(409, "Este projeto não está aguardando seleção.")
+    ids = payload.get("candidate_ids")
+    if not isinstance(ids, list) or not ids or len(ids) > 20 or any(type(value) is not int for value in ids):
+        raise HTTPException(400, "Lista de candidatos inválida.")
+    valid = {item["id"] for item in job.get("candidates", [])}
+    if len(set(ids)) != len(ids) or not set(ids).issubset(valid):
+        raise HTTPException(400, "A seleção contém candidatos inválidos.")
+    if len(ids) > job.get("requested_clips", 20):
+        raise HTTPException(400, "A seleção excede a quantidade configurada.")
+    job.update(status="rendering", progress=45, message="Renderizando cortes selecionados")
+    background_tasks.add_task(render_selected_job, job_id, ids)
+    return {"id": job_id, "status": "rendering", "candidate_ids": ids}
 
 
 @app.get("/outputs")
