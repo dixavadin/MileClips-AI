@@ -127,7 +127,7 @@ function installIpc() {
     await shell.openExternal('https://chatgpt.com/settings/usage');
     return true;
   });
-  handle('chatgpt:analyze-candidates', async ({ candidates, consent }) => {
+  handle('chatgpt:analyze-candidates', async ({ candidates, requestedCount, consent }) => {
     if (consent !== true) throw new Error('Consentimento explícito obrigatório antes do envio à OpenAI.');
     if (!Array.isArray(candidates) || candidates.length < 1 || candidates.length > 20) {
       throw new Error('Lista de candidatos inválida.');
@@ -139,6 +139,10 @@ function installIpc() {
     const selectedModel = models[0]?.slug;
     if (!selectedModel || !available.some((item) => item.slug === selectedModel)) {
       throw new Error('Nenhum modelo autorizado está disponível para esta conta.');
+    }
+    const requested = Number.isInteger(requestedCount) ? requestedCount : candidates.length;
+    if (requested < 1 || requested > candidates.length || requested > 20) {
+      throw new Error('Quantidade solicitada de cortes inválida.');
     }
     const safeCandidates = candidates.map((item) => {
       if (!Number.isInteger(item.id) || !Number.isFinite(item.start) || !Number.isFinite(item.end) || item.end <= item.start) {
@@ -161,8 +165,10 @@ function installIpc() {
         'Quando houver várias opções, prefira trechos autossuficientes, com gancho inicial, desenvolvimento claro e desfecho, mesmo que outro trecho tenha uma frase mais chamativa.',
         'Avalie clareza, gancho, contexto, conclusão, retenção e redundância entre trechos.',
         'Não invente falas nem timestamps. Escolha somente IDs existentes.',
-        'Responda exclusivamente JSON válido: {"recommended_ids":[0],"evaluations":[{"id":0,"score":90,"title":"Título curto","reason":"Motivo objetivo"}]}.',
-        'Score é inteiro de 0 a 100. Retorne até ' + candidates.length + ' IDs.'
+        'Você DEVE retornar exatamente ' + requested + ' IDs diferentes em recommended_ids, sempre que existirem candidatos válidos suficientes.',
+        'Não retorne apenas um ou dois por preferência: complete a quantidade solicitada escolhendo as próximas melhores opções, sem repetir IDs e evitando trechos redundantes ou sobrepostos.',
+        'Responda exclusivamente JSON válido: {"recommended_ids":[0,1,2],"evaluations":[{"id":0,"score":90,"title":"Título curto","reason":"Motivo objetivo"}]}.',
+        'Score é inteiro de 0 a 100. Avalie todos os candidatos e retorne exatamente ' + requested + ' IDs.'
       ].join(' ')
     });
     let parsed;
