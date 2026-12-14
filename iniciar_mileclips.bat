@@ -65,7 +65,7 @@ if not exist "%BACKEND_PYTHON%" (
 )
 
 )
-"%BACKEND_PYTHON%" -c "import fastapi, uvicorn, multipart, pydantic" >nul 2>nul
+"%BACKEND_PYTHON%" -c "import fastapi, uvicorn, multipart, pydantic, yt_dlp" >nul 2>nul
 if errorlevel 1 (
   echo [INFO] Instalando dependencias Python. Isso pode demorar na primeira vez...
   "%BACKEND_PYTHON%" -m pip install --upgrade pip
