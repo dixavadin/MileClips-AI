@@ -293,10 +293,10 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         escaped = ass_path.as_posix().replace(":", r"\:")
         video_graph += f",ass='{escaped}'"
     clip_duration = max(0.1, end - start)
-    command = ["ffmpeg", "-y", "-i", str(video)]
+    command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
     if music and music.exists():
         command += ["-stream_loop", "-1", "-i", str(music)]
-    command += ["-ss", str(start), "-t", str(clip_duration),
+    command += ["-t", str(clip_duration),
                 "-filter_complex", video_graph + "[v];"]
     if music and music.exists() and info.get("has_audio"):
         command[-1] += (
@@ -321,7 +321,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         )
         command += ["-map", "[v]", "-map", "[a]"]
     else:
-        command[-1] += ""
+        command[-1] = video_graph + "[v]"
         command += ["-map", "[v]"]
     command += [
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
