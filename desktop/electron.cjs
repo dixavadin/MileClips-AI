@@ -106,11 +106,11 @@ function installIpc() {
   handle('app:save-branding', async (branding) => {
     if (!branding || typeof branding.name !== 'string') throw new Error('Nome do aplicativo inválido.');
     const name = branding.name.trim();
-    if (!name || name.length > 48 || /[\\x00-\\x1f]/.test(name)) throw new Error('Informe um nome de até 48 caracteres.');
+    if (!name || name.length > 48 || /[\x00-\x1f]/.test(name)) throw new Error('Informe um nome de até 48 caracteres.');
     let logoDataUrl = '';
     if (branding.logoDataUrl) {
       if (typeof branding.logoDataUrl !== 'string' || branding.logoDataUrl.length > 4 * 1024 * 1024) throw new Error('Imagem muito grande ou inválida.');
-      const match = branding.logoDataUrl.match(/^data:image\\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+      const match = branding.logoDataUrl.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
       if (!match) throw new Error('A logo deve ser PNG ou JPG válido.');
       const bytes = Buffer.from(match[2], 'base64');
       if (!bytes.length || bytes.length > 3 * 1024 * 1024) throw new Error('A logo deve ter até 3 MB.');
