@@ -457,7 +457,7 @@ export default function App() {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name) return;
     setProjectEditsConfirmed(false);
-    setCaptionBusy(true); setCaptionStatus('Salvando edição e renderizando o corte...');
+    setCaptionBusy(true); setCaptionStatus('Salvando texto e ajustes do corte...');
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -476,7 +476,7 @@ export default function App() {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name) return;
     setProjectEditsConfirmed(false);
-    setCaptionBusy(true); setCaptionStatus('Salvando somente o texto das legendas...');
+    setCaptionBusy(true); setCaptionStatus('Salvando texto das legendas...');
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
@@ -966,12 +966,12 @@ export default function App() {
 
       {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
         <section className="captionModal" role="dialog" aria-modal="true" aria-labelledby="captionModalTitle">
-          <div className="captionModalHead"><div><span className="fieldLabel">REVISÃO DE TEXTO</span><h2 id="captionModalTitle">Editar legendas</h2><p>Revise cada trecho mantendo a sincronização original. Salvar texto não renderiza o vídeo.</p></div><button type="button" className="modalClose" onClick={() => setCaptionModalOpen(false)} aria-label="Fechar">×</button></div>
+          <div className="captionModalHead"><div><span className="fieldLabel">REVISÃO DE TEXTO</span><h2 id="captionModalTitle">Editar legendas</h2><p>Revise cada trecho mantendo a sincronização original. Salvar não renderiza o vídeo.</p></div><button type="button" className="modalClose" onClick={() => setCaptionModalOpen(false)} aria-label="Fechar">×</button></div>
           {captionDrafts.length > 0 ? <>
             <div className="captionPosition"><span>LEGENDA {captionIndex + 1} DE {captionDrafts.length}</span><b>{Number(captionDrafts[captionIndex]?.start || 0).toFixed(1)}s – {Number(captionDrafts[captionIndex]?.end || 0).toFixed(1)}s</b></div>
             <textarea className="captionModalInput" autoFocus rows={4} value={captionDrafts[captionIndex]?.text || ''} onChange={(event) => setCaptionDrafts((current) => current.map((item, index) => index === captionIndex ? { ...item, text: event.target.value } : item))} placeholder="Digite o texto da legenda..." />
             {captionStatus && <p className="chatNotice">{captionStatus}</p>}
-            <div className="captionModalActions"><button type="button" className="editSecondary" disabled={captionIndex === 0} onClick={() => setCaptionIndex((index) => Math.max(0,index-1))}>← Anterior</button><button type="button" className="editPrimary" disabled={captionBusy} onClick={saveCaptionCorrections}>{captionBusy ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} Salvar texto</button><button type="button" className="editSecondary" disabled={captionBusy} onClick={saveClipEdits}><Video size={15}/> Aplicar no vídeo</button><button type="button" className="editSecondary" disabled={captionIndex >= captionDrafts.length-1} onClick={() => setCaptionIndex((index) => Math.min(captionDrafts.length-1,index+1))}>Próxima →</button></div>
+            <div className="captionModalActions"><button type="button" className="editSecondary" disabled={captionIndex === 0} onClick={() => setCaptionIndex((index) => Math.max(0,index-1))}>← Anterior</button><button type="button" className="editPrimary" disabled={captionBusy} onClick={saveCaptionCorrections}>{captionBusy ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} Salvar texto</button><button type="button" className="editSecondary" disabled={captionIndex >= captionDrafts.length-1} onClick={() => setCaptionIndex((index) => Math.min(captionDrafts.length-1,index+1))}>Próxima →</button></div>
           </> : <p className="emptyCaptions">Este corte não possui legendas.</p>}
         </section>
       </div>}
