@@ -30,6 +30,7 @@ export default function App() {
   const [captionDrafts, setCaptionDrafts] = useState([]);
   const [captionBusy, setCaptionBusy] = useState(false);
   const [captionStatus, setCaptionStatus] = useState('');
+  const [previewVersion, setPreviewVersion] = useState(0);
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -138,7 +139,7 @@ export default function App() {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [job?.status, job?.clips, previewClipIndex]);
+  }, [job?.status, job?.clips, previewClipIndex, previewVersion]);
 
   useEffect(() => {
     const clip = job?.status === 'completed' ? job?.clips?.[previewClipIndex] : null;
@@ -165,7 +166,7 @@ export default function App() {
       if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar as legendas.');
       setCaptionStatus(result.message || 'Legendas atualizadas.');
       setPreviewUrl('');
-      setPreviewClipIndex((current) => current);
+      setPreviewVersion((version) => version + 1);
     } catch (err) { setCaptionStatus(err.message || 'Falha ao corrigir as legendas.'); }
     finally { setCaptionBusy(false); }
   };
