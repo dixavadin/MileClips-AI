@@ -1174,8 +1174,12 @@ def update_output_captions(filename: str, payload: dict):
         data["subtitles"] = cleaned
         data["captions_pending_render"] = True
         data["approved"] = False
-        metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        return {"message": "Texto das legendas salvo. Aplique as alterações ao vídeo ao concluir a revisão.", "pending_render": True}
+        # Grava de forma atômica para evitar leitura de um JSON parcialmente escrito.
+        temp_metadata = metadata_path.with_name(metadata_path.name + ".tmp")
+        temp_metadata.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        temp_metadata.replace(metadata_path)
+        return {"message": "Texto das legendas salvo e confirmado.", "pending_render": True,
+                "saved": True, "subtitles": cleaned}
     source = Path(data.get("source", "")).resolve()
     if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
         raise HTTPException(410, "O vídeo original já foi removido. Gere novamente o corte para corrigir as legendas.")
