@@ -35,6 +35,12 @@ export default function App() {
   const [fadeIn, setFadeIn] = useState(0);
   const [fadeOut, setFadeOut] = useState(0);
   const [clipActionBusy, setClipActionBusy] = useState(false);
+  const [transitionOptions, setTransitionOptions] = useState([]);
+  const [selectedTransition, setSelectedTransition] = useState('cut');
+  const [introFile, setIntroFile] = useState(null);
+  const [creditsFile, setCreditsFile] = useState(null);
+  const [finalStatus, setFinalStatus] = useState({ status: 'not_started' });
+  const [finalBusy, setFinalBusy] = useState(false);
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -156,6 +162,74 @@ export default function App() {
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
+
+  useEffect(() => {
+    if (!job?.id || job?.status !== 'completed') return;
+    fetch(API + '/projects/' + job.id + '/transitions').then((r) => r.json())
+      .then((data) => setTransitionOptions(data.transitions || [])).catch(() => setTransitionOptions([]));
+    fetch(API + '/projects/' + job.id + '/status').then((r) => r.json())
+      .then(setFinalStatus).catch(() => setFinalStatus({ status: 'not_started' }));
+  }, [job?.id, job?.status]);
+
+  useEffect(() => {
+    if (!job?.id || finalStatus.status !== 'rendering') return undefined;
+    const timer = setInterval(() => {
+      fetch(API + '/projects/' + job.id + '/status').then((r) => r.json()).then(setFinalStatus).catch(() => {});
+    }, 1500);
+    return () => clearInterval(timer);
+  }, [job?.id, finalStatus.status]);
+
+  const uploadProjectAsset = async (kind, selectedFile) => {
+    if (!job?.id || !selectedFile) return;
+    const form = new FormData(); form.append('file', selectedFile);
+    const response = await fetch(API + '/projects/' + job.id + '/assets/' + kind, { method: 'POST', body: form });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || 'Falha ao enviar recurso.');
+    setDownloadMessage((kind === 'intro' ? 'Intro' : 'Créditos') + ' salvo no projeto.');
+  };
+
+  const renderFinalProject = async () => {
+    if (!job?.id) return;
+    setFinalBusy(true); setFinalStatus({ status: 'rendering', message: 'Preparando montagem final...' });
+    try {
+      for (const [kind, selectedFile] of [['intro', introFile], ['credits', creditsFile]]) {
+        if (selectedFile) await uploadProjectAsset(kind, selectedFile);
+      }
+      const response = await fetch(API + '/projects/' + job.id + '/render', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ transition: selectedTransition })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível iniciar a exportação.');
+      setFinalStatus({ status: 'rendering', message: data.message });
+    } catch (err) {
+      setFinalStatus({ status: 'error', error: err.message });
+    } finally { setFinalBusy(false); }
+  };
+
+  const downloadFinalProject = async () => {
+    if (!job?.id) return;
+    try {
+      const response = await fetch(API + '/projects/' + job.id + '/download');
+      if (!response.ok) throw new Error('Não foi possível baixar o vídeo final.');
+      const blob = await response.blob(), url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a'); anchor.href = url;
+      anchor.download = job.id + '_video_final.mp4'; anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (err) { setError(err.message); }
+  };
+
+  const cleanupProject = async () => {
+    if (!job?.id || !window.confirm('A exportação final foi concluída. Deseja apagar os originais e arquivos intermediários deste projeto? O vídeo final será preservado.')) return;
+    try {
+      const response = await fetch(API + '/projects/' + job.id + '/cleanup', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: true })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Limpeza não autorizada.');
+      setFinalStatus((current) => ({ ...current, cleanupMessage: data.message }));
+    } catch (err) { setError(err.message); }
+  };
 
   const saveClipState = async (patch) => {
     const clip = job?.clips?.[previewClipIndex];
@@ -519,6 +593,28 @@ export default function App() {
                   </div>;
                 })}
               </div>}
+              {job?.clips?.length > 0 && <section className="finalAssembly" style={{ marginTop: 20, padding: 16, border: '1px solid rgba(255,255,255,.14)', borderRadius: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Clapperboard size={18} /><b>Montagem do vídeo final</b></div>
+                <p style={{ color: '#9ca3af', fontSize: 13 }}>Todos os cortes ativos precisam estar confirmados. A intro entra antes dos cortes e os créditos depois.</p>
+                <div style={{ display: 'grid', gap: 12 }}>
+                  <label>Intro (opcional)<input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={(e) => setIntroFile(e.target.files?.[0] || null)} /></label>
+                  <label>Créditos / encerramento (opcional)<input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={(e) => setCreditsFile(e.target.files?.[0] || null)} /></label>
+                  <label>Transição entre cortes<select value={selectedTransition} onChange={(e) => setSelectedTransition(e.target.value)}>
+                    {transitionOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                  </select></label>
+                </div>
+                {finalStatus.status === 'error' && <p className="error">{finalStatus.error}</p>}
+                {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15} /> {finalStatus.message || 'Exportando vídeo final...'}</p>}
+                {finalStatus.status === 'completed' && <div style={{ marginTop: 12 }}>
+                  <p style={{ color: '#42d392' }}>✓ Vídeo final exportado com sucesso.</p>
+                  <button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16} /> Baixar vídeo final</button>
+                  <button type="button" className="primaryButton" onClick={cleanupProject} style={{ marginLeft: 8 }}>Limpar intermediários...</button>
+                  {finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}
+                </div>}
+                {finalStatus.status !== 'completed' && <button type="button" className="primaryButton" disabled={finalBusy || finalStatus.status === 'rendering' || !job.clips.some((clip) => !clipStates[clip.name]?.deleted) || job.clips.some((clip) => !clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject} style={{ marginTop: 14 }}>
+                  {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16} /> : <Video size={16} />} GERAR VÍDEO FINAL
+                </button>}
+              </section>}
               {job?.clips?.length > 0 && <section className="captionEditor" style={{ marginTop: 18, padding: 16, border: '1px solid rgba(255,255,255,.12)', borderRadius: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><Subtitles size={18} /><b>Corrigir legendas — Corte {previewClipIndex + 1}</b></div>
                 <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 12px' }}>Revise os textos abaixo. Os tempos e a sincronização serão preservados. Ao salvar, o vídeo será renderizado novamente com as correções.</p>
