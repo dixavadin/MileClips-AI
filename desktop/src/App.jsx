@@ -488,6 +488,7 @@ export default function App() {
                   {captionBusy ? <Loader2 className="spin" size={16} /> : <Subtitles size={16} />} Salvar legendas e atualizar corte
                 </button>
               </section>
+              }
             </div>
 
             <div className="rightExtras">
