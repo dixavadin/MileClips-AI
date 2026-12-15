@@ -1182,33 +1182,16 @@ def update_output_captions(filename: str, payload: dict):
         temp_metadata.replace(metadata_path)
         return {"message": "Texto das legendas salvo e confirmado.", "pending_render": True,
                 "saved": True, "subtitles": cleaned}
-    source = Path(data.get("source", "")).resolve()
-    if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
-        raise HTTPException(410, "O vídeo original já foi removido. Gere novamente o corte para corrigir as legendas.")
+    # Toda edição é salva como metadado. Nenhuma alteração individual de
+    # legenda ou ajuste de corte dispara renderização; a composição ocorre
+    # exclusivamente no endpoint de exportação final.
     data["subtitles"] = cleaned
-    edit_settings = data.get("edit_settings", {})
-    original_clip = data.get("base_clip", data["clip"])
-    data["base_clip"] = original_clip
-    trim_start = float(edit_settings.get("trim_start", 0) or 0)
-    trim_end = float(edit_settings.get("trim_end", 0) or 0)
-    edited_clip = {**original_clip,
-                   "start": float(original_clip["start"]) + trim_start,
-                   "end": float(original_clip["end"]) - trim_end}
-    temp_transcript = [
-        {"start": float(item["start"]) + float(original_clip["start"]),
-         "end": float(item["end"]) + float(original_clip["start"]), "text": item["text"]}
-        for item in cleaned if item["text"]
-    ]
-    music = Path(data["music"]) if data.get("music") and Path(data["music"]).is_file() else None
-    temp_output = output.with_name(output.stem + "_corrigido.mp4")
-    render_clip(source, edited_clip, temp_output, data["info"], True,
-                temp_transcript, music, bool(data.get("face_tracking", True)),
-                edit_settings=edit_settings)
-    data["clip"] = edited_clip
-    data["captions_pending_render"] = False
-    temp_output.replace(output)
-    metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-    return {"message": "Legendas corrigidas e vídeo atualizado.", "name": filename}
+    data["captions_pending_render"] = True
+    temp_metadata = metadata_path.with_name(metadata_path.name + ".tmp")
+    temp_metadata.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    temp_metadata.replace(metadata_path)
+    return {"message": "Edição salva. As alterações serão aplicadas na exportação final.",
+            "pending_render": True, "saved": True, "subtitles": cleaned}
 
 @app.get("/outputs/{filename}")
 def preview_output(filename: str):
