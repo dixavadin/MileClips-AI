@@ -813,6 +813,11 @@ def get_project(job_id: str):
     if not re.fullmatch(r"[a-f0-9]{12}", job_id):
         raise HTTPException(400, "Identificador de projeto inválido.")
     files = sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
+    order_path = OUTPUT / f"{job_id}_order.json"
+    if order_path.is_file():
+        saved_order = json.loads(order_path.read_text(encoding="utf-8"))
+        order_index = {name: index for index, name in enumerate(saved_order)}
+        files.sort(key=lambda item: order_index.get(item.name.replace(".captions.json", ".mp4"), len(order_index)))
     clips = []
     for metadata_path in files:
         video_path = metadata_path.with_name(metadata_path.name.replace(".captions.json", ".mp4"))
@@ -833,6 +838,19 @@ def get_project(job_id: str):
     return {"id": job_id, "status": "completed", "progress": 100,
             "message": "Projeto carregado do armazenamento local.", "clips": clips,
             "final_status": final_status, "editable": bool(clips)}
+
+
+@app.put("/projects/{job_id}/order")
+def update_project_order(job_id: str, payload: dict):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Identificador de projeto inválido.")
+    requested = payload.get("clips")
+    existing = [path.name.replace(".captions.json", ".mp4")
+                for path in sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))]
+    if not isinstance(requested, list) or len(requested) != len(existing) or set(requested) != set(existing):
+        raise HTTPException(400, "A ordem deve conter exatamente todos os cortes do projeto.")
+    (OUTPUT / f"{job_id}_order.json").write_text(json.dumps(requested), encoding="utf-8")
+    return {"clips": requested, "message": "Ordem dos cortes salva."}
 
 
 @app.get("/projects/{job_id}/transitions")
@@ -870,6 +888,11 @@ async def upload_project_asset(job_id: str, kind: str, file: UploadFile = File(.
 
 def render_final_project(job_id: str, settings: dict):
     clips = project_metadata(job_id)
+    order_path = OUTPUT / f"{job_id}_order.json"
+    if order_path.is_file():
+        saved_order = json.loads(order_path.read_text(encoding="utf-8"))
+        order_index = {name: index for index, name in enumerate(saved_order)}
+        clips.sort(key=lambda item: order_index.get(item[0].name, len(order_index)))
     active = [(path, data) for path, data in clips if not data.get("deleted", False)]
     if not active:
         raise RuntimeError("O projeto não possui cortes ativos.")
