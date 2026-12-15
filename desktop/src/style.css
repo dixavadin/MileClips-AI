@@ -64,3 +64,45 @@
 .candidatePreview small{display:block;margin-top:7px;line-height:1.4}
 .candidatePlay{width:27px;height:27px;display:grid;place-items:center;flex-shrink:0;border:1px solid #55498a;border-radius:7px;background:#211d3b;color:#c9bdff;cursor:pointer}
 .gptUnavailable{font-size:9px;line-height:1.45;color:#e0b875;margin:7px 0}
+
+
+/* Editor profissional integrado à prévia */
+.previewEdit{margin-top:18px;padding:17px;border:1px solid #303a55;border-radius:13px;background:linear-gradient(145deg,#111a2b,#0d1422);box-shadow:inset 0 1px #ffffff08}
+.previewEditHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+.previewEditHeader p{margin:4px 0 0;color:#8e9ab4;font-size:11px}
+.approvalPill{padding:6px 9px;border-radius:20px;background:#27233e;border:1px solid #51447c;color:#c5b8ff;font-size:9px;font-weight:700;white-space:nowrap}
+.approvalPill.approved{background:#102a23;border-color:#27684f;color:#73e0b4}
+.editControlGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.editControlGrid label{display:block;min-width:0;color:#aeb8ce;font-size:10px;font-weight:650}
+.editControlGrid label span{color:#77839d;font-weight:400}
+.editControlGrid input{display:block;width:100%;height:37px;margin-top:7px;padding:0 9px;border:1px solid #35415d;border-radius:7px;background:#0a111e;color:#f2f4fb;font:inherit;font-size:12px;outline:none}
+.editControlGrid input:focus,.captionModalInput:focus,.aiEditInline textarea:focus{border-color:#927dff;box-shadow:0 0 0 3px #8064f522}
+.editActionRow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.editPrimary,.editSecondary,.editDanger{min-height:35px;padding:8px 11px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;font-size:10px;font-weight:700;cursor:pointer;transition:background .15s,border-color .15s,transform .15s}
+.editPrimary{border:1px solid #8973ff;background:linear-gradient(110deg,#795fe9,#5943c5);color:white;box-shadow:0 5px 15px #604bd12b}
+.editSecondary{border:1px solid #35415a;background:#182236;color:#c7d0e2}
+.editDanger{border:1px solid #633b49;background:#291923;color:#f2a6b2}
+.editPrimary:hover,.editSecondary:hover,.editDanger:hover{transform:translateY(-1px);filter:brightness(1.12)}
+.editPrimary:disabled,.editSecondary:disabled,.editDanger:disabled{opacity:.4;cursor:not-allowed;transform:none}
+.captionLaunchRow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:15px;padding:12px;border:1px solid #303b55;border-radius:9px;background:#151f32}
+.captionLaunchRow b,.captionLaunchRow small{display:block}
+.captionLaunchRow b{font-size:11px;color:#edf0fa}
+.captionLaunchRow small{margin-top:4px;font-size:9px;color:#8390aa}
+.aiEditInline{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:12px;padding-top:14px;border-top:1px solid #28334a}
+.aiEditInline>div{grid-column:1/-1}
+.aiEditInline>div b{display:flex;align-items:center;gap:6px;color:#c9bcff;font-size:11px}
+.aiEditInline>div small{display:block;margin-top:4px;color:#8793ab;font-size:9px;line-height:1.5}
+.aiEditInline textarea{width:100%;min-width:0;resize:vertical;min-height:40px;padding:9px;border:1px solid #35415a;border-radius:7px;background:#0a111e;color:#f2f4fb;font:inherit;font-size:10px;outline:none}
+.captionModalBackdrop{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:#030611c9;backdrop-filter:blur(8px)}
+.captionModal{width:min(520px,100%);padding:22px;border:1px solid #3b4561;border-radius:16px;background:linear-gradient(145deg,#1a2235,#101827);box-shadow:0 24px 80px #000a}
+.captionModalHead{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;margin-bottom:20px}
+.captionModalHead h2{margin:5px 0;font-size:19px;letter-spacing:-.5px;color:#f2f4fb}
+.captionModalHead p{margin:0;color:#8d99b2;font-size:11px}
+.modalClose{width:31px;height:31px;border:1px solid #3a4560;border-radius:8px;background:#151f31;color:#cbd3e4;font-size:22px;line-height:1;cursor:pointer}
+.captionPosition{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;color:#a99aff;font-size:9px;font-weight:800;letter-spacing:1px}
+.captionPosition b{color:#9aa6bf;font-size:10px;letter-spacing:0}
+.captionModalInput{width:100%;min-height:112px;resize:vertical;padding:13px;border:1px solid #39445f;border-radius:9px;background:#0a111e;color:#f5f6fb;font:inherit;font-size:14px;line-height:1.55;outline:none}
+.captionModalActions{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:9px;margin-top:17px}
+.captionModalActions button{min-height:40px}
+.emptyCaptions{padding:18px;text-align:center;color:#99a4bb;font-size:12px}
+@media(max-width:600px){.editControlGrid{grid-template-columns:repeat(2,minmax(0,1fr))}.captionModal{padding:17px}.captionModalActions{grid-template-columns:1fr 1fr}.captionModalActions .editPrimary{grid-column:1/-1;grid-row:1}}
