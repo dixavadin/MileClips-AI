@@ -699,7 +699,7 @@ export default function App() {
 
 
               {job?.clips?.length > 0 && (() => {
-                const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))})).filter(item=>!clipStates[item.clip.name]?.deleted);
+                const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))}));
                 const totalDuration = timelineClips.reduce((sum,item)=>sum+item.duration,0) || 0.1;
                 let offset = 0;
                 const segments = timelineClips.map(item=>{const segment={...item,offset};offset+=item.duration;return segment;});
@@ -733,6 +733,25 @@ export default function App() {
                       <div className={'trackLane videoLane '+(!timelineTrackVisible?'trackHidden':'')} style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         {segments.map(item=><button type="button" key={item.clip.name} disabled={timelineTrackLocked} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onClick={()=>{setPreviewClipIndex(item.index);setPlayheadTime(0);}} title={'Selecionar corte '+(item.index+1)}><span className="filmstripFrames"><i/><i/><i/><i/><i/><i/></span><span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>)}
                         <div className="timelinePlayhead" style={{left:playPercent+'%'}}><i/></div>
+                      </div>
+                    </div>
+
+                    <div className="timelineTrackRow assetTrackRow">
+                      <div className="trackLabel"><div className="trackIcons"><Clapperboard size={12}/></div><b>INTRO</b></div>
+                      <label className={'timelineAssetLane '+(introFile?'hasAsset':'')}><input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/><Plus size={14}/><span>{introFile ? introFile.name : 'Adicionar vídeo de intro'}</span></label>
+                    </div>
+                    <div className="timelineTrackRow assetTrackRow">
+                      <div className="trackLabel"><div className="trackIcons"><Clapperboard size={12}/></div><b>CRÉDITOS</b></div>
+                      <label className={'timelineAssetLane creditsAsset '+(creditsFile?'hasAsset':'')}><input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/><Plus size={14}/><span>{creditsFile ? creditsFile.name : 'Adicionar vídeo de créditos / encerramento'}</span></label>
+                    </div>
+                    <div className="timelineTrackRow assetTrackRow">
+                      <div className="trackLabel"><div className="trackIcons"><SplitIcon size={12}/></div><b>TRANSIÇÕES</b></div>
+                      <div className="transitionTrackLane">
+                        <select value={selectedTransition} onChange={e=>setSelectedTransition(e.target.value)} aria-label="Transição entre todos os cortes">
+                          {transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
+                          {!transitionOptions.length && <option value="cut">Corte seco</option>}
+                        </select>
+                        <div className="transitionMarkers">{segments.slice(0,-1).map((item,index)=><span key={item.clip.name} style={{left:(((item.offset+item.duration)/totalDuration)*100)+'%'}} title={'Transição após o corte '+(index+1)}>◆</span>)}</div>
                       </div>
                     </div>
                     <div className="timelineTrackRow">
@@ -777,42 +796,13 @@ export default function App() {
               )}
               {job?.error && <p className="error">{job.error}</p>}
               {downloadMessage && <p className="chatNotice">{downloadMessage}</p>}
-              {job?.clips?.length > 0 && <div className="clipList">
-                {job.clips.filter((clip) => !clipStates[clip.name]?.deleted).map((clip) => {
-                  const index = job.clips.indexOf(clip);
-                  const approved = !!clipStates[clip.name]?.approved;
-                  return <div className="clip" key={clip.name} style={approved ? { border: '1px solid #36c98f', background: 'rgba(54,201,143,.12)' } : undefined}>
-                    <button className="clipIcon previewClipButton" title="Reproduzir na prévia" onClick={() => setPreviewClipIndex(index)}><Play size={16} fill="currentColor" /></button>
-                    <div className="clipInfo"><b>Corte {String(index + 1).padStart(2, '0')} {approved ? '✓ APROVADO' : ''}</b>
-                      <small>{clip.duration}s · {clip.start}s – {clip.end}s</small></div>
-                    <div className="score"><Zap size={13} />{clip.viral_score}</div>
-                    <button className="downloadClip" type="button" title="Mover corte para cima" disabled={index === 0} onClick={() => moveClip(index, -1)}><ArrowUp size={15} /></button>
-                    <button className="downloadClip" type="button" title="Mover corte para baixo" disabled={index === job.clips.length - 1} onClick={() => moveClip(index, 1)}><ArrowDown size={15} /></button>
-                    <button className="downloadClip" type="button" title="Baixar corte" disabled={downloadBusy === clip.name}
-                      onClick={() => downloadClip(clip)}>{downloadBusy === clip.name ? <Loader2 className="spin" size={16} /> : <Download size={16} />}</button>
-                  </div>;
-                })}
-              </div>}
-              {(job?.clips?.length > 0 || finalStatus.status === 'completed') && <section className="finalAssembly" style={{ marginTop: 20, padding: 16, border: '1px solid rgba(255,255,255,.14)', borderRadius: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Clapperboard size={18} /><b>Montagem do vídeo final</b></div>
-                <p style={{ color: '#9ca3af', fontSize: 13 }}>Todos os cortes ativos precisam estar confirmados. A intro entra antes dos cortes e os créditos depois.</p>
-                <div style={{ display: 'grid', gap: 12 }}>
-                  <label>Intro (opcional)<input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={(e) => setIntroFile(e.target.files?.[0] || null)} /></label>
-                  <label>Créditos / encerramento (opcional)<input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={(e) => setCreditsFile(e.target.files?.[0] || null)} /></label>
-                  <label>Transição entre cortes<select value={selectedTransition} onChange={(e) => setSelectedTransition(e.target.value)}>
-                    {transitionOptions.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
-                  </select></label>
-                </div>
+
+              {(job?.clips?.length > 0 || finalStatus.status === 'completed') && <section className="finalAssembly finalExportOnly">
                 {finalStatus.status === 'error' && <p className="error">{finalStatus.error}</p>}
-                {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15} /> {finalStatus.message || 'Exportando vídeo final...'}</p>}
-                {finalStatus.status === 'completed' && <div style={{ marginTop: 12 }}>
-                  <p style={{ color: '#42d392' }}>✓ Vídeo final exportado com sucesso.</p>
-                  <button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16} /> Baixar vídeo final</button>
-                  {job?.clips?.length > 0 && <button type="button" className="primaryButton" onClick={cleanupProject} style={{ marginLeft: 8 }}>Limpar intermediários...</button>}
-                  {finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}
-                </div>}
-                {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <button type="button" className="primaryButton" disabled={finalBusy || finalStatus.status === 'rendering' || !job.clips.some((clip) => !clipStates[clip.name]?.deleted) || job.clips.some((clip) => !clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject} style={{ marginTop: 14 }}>
-                  {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16} /> : <Video size={16} />} GERAR VÍDEO FINAL
+                {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15}/> {finalStatus.message || 'Exportando vídeo final...'}</p>}
+                {finalStatus.status === 'completed' && <div className="finalExportDone"><p>✓ Vídeo final exportado com sucesso.</p><button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16}/> Baixar vídeo final</button>{job?.clips?.length>0 && <button type="button" className="primaryButton" onClick={cleanupProject}>Limpar intermediários...</button>}{finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}</div>}
+                {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <button type="button" className="primaryButton" disabled={finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted) || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject}>
+                  {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16}/> : <Video size={16}/>} GERAR VÍDEO FINAL
                 </button>}
               </section>}
 
