@@ -539,7 +539,9 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
         for index, clip in enumerate(selected, 1):
             score = viral_score(clip.get("text", ""), clip["end"] - clip["start"], False)
             destination = OUTPUT / f"{job_id}_corte_{index:02d}.mp4"
-            render_clip(source, clip, destination, info, request.captions, transcript, music, request.face_tracking)
+            # O arquivo do corte contém somente imagem e áudio. As legendas ficam
+            # como metadados independentes e são sobrepostas na prévia do editor.
+            render_clip(source, clip, destination, info, False, transcript, music, request.face_tracking)
             clip_subtitles = [
                 {"start": round(max(0, item["start"] - clip["start"]), 3),
                  "end": round(min(clip["end"] - clip["start"], item["end"] - clip["start"]), 3),
@@ -551,7 +553,8 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
             metadata_path.write_text(json.dumps({
                 "job_id": job_id, "source": str(source), "clip": clip, "info": info,
                 "captions": request.captions, "music": str(music) if music else None,
-                "face_tracking": request.face_tracking, "subtitles": clip_subtitles
+                "face_tracking": request.face_tracking, "captions": request.captions,
+                "subtitles": clip_subtitles, "captions_pending_render": True
             }, ensure_ascii=False), encoding="utf-8")
             results.append({"name": destination.name,
                 "url": f"/outputs/{destination.name}",
@@ -955,36 +958,35 @@ def render_final_project(job_id: str, settings: dict):
             segments.append(found)
     work = folder / "render" if folder.exists() else FINAL_ASSETS / job_id / "render"
     work.mkdir(parents=True, exist_ok=True)
-    # Apply edited caption text only once, during final export. Saving caption
-    # drafts never invokes FFmpeg or re-renders individual cuts.
+    # Os cortes intermediários são sempre independentes das legendas.
+    # Na exportação final, cada corte é composto uma única vez com a faixa
+    # de legendas salva no JSON, respeitando os ajustes de edição.
     rendered_clips = []
     for clip_index, (clip_path, metadata) in enumerate(active):
-        subtitles = metadata.get("subtitles", [])
         source_video = Path(metadata.get("source", "")).resolve()
-        if metadata.get("captions_pending_render"):
-            if not source_video.is_file() or not any(source_video == root or root in source_video.parents for root in (INPUTS.resolve(),)):
-                raise RuntimeError(f"Não foi possível localizar o vídeo original para aplicar as legendas de {clip_path.name}.")
-            original_clip = metadata.get("base_clip", metadata.get("clip", {}))
-            edit_settings = metadata.get("edit_settings", {})
-            trim_start = float(edit_settings.get("trim_start", 0) or 0)
-            trim_end = float(edit_settings.get("trim_end", 0) or 0)
-            edited_clip = {**original_clip,
-                           "start": float(original_clip["start"]) + trim_start,
-                           "end": float(original_clip["end"]) - trim_end}
-            transcript = [
-                {"start": float(item["start"]) + float(original_clip["start"]),
-                 "end": float(item["end"]) + float(original_clip["start"]),
-                 "text": str(item.get("text", ""))}
-                for item in subtitles if str(item.get("text", "")).strip()
-            ]
-            music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
-            final_clip_path = work / f"final_caption_{clip_index:02d}.mp4"
-            render_clip(source_video, edited_clip, final_clip_path, metadata["info"], True,
-                        transcript, music, bool(metadata.get("face_tracking", True)),
-                        edit_settings=edit_settings)
-            rendered_clips.append(final_clip_path)
-        else:
-            rendered_clips.append(clip_path)
+        if not source_video.is_file() or not any(source_video == root or root in source_video.parents for root in (INPUTS.resolve(),)):
+            raise RuntimeError(f"Não foi possível localizar o vídeo original para montar {clip_path.name}.")
+        original_clip = metadata.get("base_clip", metadata.get("clip", {}))
+        if not original_clip or "start" not in original_clip or "end" not in original_clip:
+            raise RuntimeError(f"Metadados de origem inválidos para {clip_path.name}.")
+        edit_settings = metadata.get("edit_settings", {})
+        trim_start = float(edit_settings.get("trim_start", 0) or 0)
+        trim_end = float(edit_settings.get("trim_end", 0) or 0)
+        edited_clip = {**original_clip,
+                       "start": float(original_clip["start"]) + trim_start,
+                       "end": float(original_clip["end"]) - trim_end}
+        transcript = [
+            {"start": float(item["start"]) + float(original_clip["start"]),
+             "end": float(item["end"]) + float(original_clip["start"]),
+             "text": str(item.get("text", ""))}
+            for item in metadata.get("subtitles", []) if str(item.get("text", "")).strip()
+        ]
+        music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
+        final_clip_path = work / f"final_composite_{clip_index:02d}.mp4"
+        render_clip(source_video, edited_clip, final_clip_path, metadata["info"],
+                    bool(metadata.get("captions", True)), transcript, music,
+                    bool(metadata.get("face_tracking", True)), edit_settings=edit_settings)
+        rendered_clips.append(final_clip_path)
     segments.extend(rendered_clips)
     if folder.exists():
         found = next(iter(folder.glob("credits.*")), None)
