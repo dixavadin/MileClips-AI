@@ -15,6 +15,7 @@ echo       MILECLIPS AI - INICIALIZADOR
 echo  ==========================================
 echo.
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando Node.js
 where node >nul 2>nul
 if errorlevel 1 (
   echo [ERRO] Node.js nao encontrado. Instale Node.js 22.12 ou superior.
@@ -28,6 +29,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando componente de autenticação
 if not exist "vendor\sign-in-with-chatgpt-devkit\packages\local\package.json" (
   echo [INFO] Preparando submodulo oficial...
   git submodule update --init --recursive
@@ -38,6 +40,7 @@ if not exist "vendor\sign-in-with-chatgpt-devkit\packages\local\package.json" (
   )
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando FFmpeg e FFprobe
 if exist "tools\ffmpeg\bin" set "PATH=%ROOT%tools\ffmpeg\bin;%PATH%"
 where ffmpeg >nul 2>nul
 if errorlevel 1 (
@@ -55,6 +58,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: preparando ambiente Python
 if not exist "%BACKEND_PYTHON%" (
   echo [INFO] Criando ambiente Python do backend...
   py -3.12 -m venv "%ROOT%backend\.venv" 2>nul
@@ -77,6 +81,7 @@ if errorlevel 1 (
   )
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando dependências do aplicativo
 if not exist "node_modules" (
   echo [INFO] Instalando dependencias do aplicativo...
   call npm install
@@ -87,6 +92,7 @@ if not exist "node_modules" (
   )
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: iniciando backend local
 rem Reutiliza um backend que ja esteja ativo; so encerra o processo iniciado por este launcher.
 curl.exe -fsS http://127.0.0.1:8765/health >nul 2>nul
 if errorlevel 1 (
@@ -107,6 +113,7 @@ if errorlevel 1 (
   )
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: aguardando backend ficar pronto
 echo [INFO] Aguardando o backend ficar pronto...
 set "BACKEND_READY="
 for /l %%i in (1,1,45) do (
@@ -140,6 +147,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: abrindo a interface do MileClips
 echo [OK] Backend, FFmpeg e FFprobe prontos.
 echo [INFO] Abrindo MileClips AI...
 call npm run dev
