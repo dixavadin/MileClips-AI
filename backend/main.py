@@ -882,6 +882,9 @@ async def upload_project_asset(job_id: str, kind: str, file: UploadFile = File(.
                     raise HTTPException(413, "O vídeo excede o limite de 2 GB.")
                 output_file.write(chunk)
         probe(temporary)
+    except HTTPException:
+        temporary.unlink(missing_ok=True)
+        raise
     except Exception as exc:
         temporary.unlink(missing_ok=True)
         raise HTTPException(400, f"Vídeo inválido: {exc}") from exc
