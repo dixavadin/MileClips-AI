@@ -2,6 +2,13 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('mileclips', {
   downloadClip: (filename) => ipcRenderer.invoke('mileclips:clips:download', filename),
+  getStartupStatus: () => Promise.resolve({ state: 'checking', message: 'Verificando atualização...' }),
+  onStartupStatus: (callback) => {
+    if (typeof callback !== 'function') return () => {};
+    const listener = (_event, status) => callback(status);
+    ipcRenderer.on('mileclips:startup-status', listener);
+    return () => ipcRenderer.removeListener('mileclips:startup-status', listener);
+  },
   chatgpt: {
     getState: () => ipcRenderer.invoke('mileclips:chatgpt:get-state'),
     signIn: () => ipcRenderer.invoke('mileclips:chatgpt:sign-in'),
