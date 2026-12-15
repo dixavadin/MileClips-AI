@@ -869,12 +869,18 @@ async def upload_project_asset(job_id: str, kind: str, file: UploadFile = File(.
     folder = FINAL_ASSETS / job_id
     folder.mkdir(parents=True, exist_ok=True)
     destination = folder / f"{kind}{suffix}"
-    raw = await file.read(2 * 1024 * 1024 * 1024 + 1)
-    if len(raw) > 2 * 1024 * 1024 * 1024:
-        raise HTTPException(413, "O vídeo excede o limite de 2 GB.")
     temporary = destination.with_suffix(destination.suffix + ".tmp")
-    temporary.write_bytes(raw)
+    total = 0
     try:
+        with temporary.open("wb") as output_file:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 2 * 1024 * 1024 * 1024:
+                    raise HTTPException(413, "O vídeo excede o limite de 2 GB.")
+                output_file.write(chunk)
         probe(temporary)
     except Exception as exc:
         temporary.unlink(missing_ok=True)
