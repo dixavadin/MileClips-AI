@@ -15,7 +15,7 @@ echo       MILECLIPS AI - INICIALIZADOR
 echo  ==========================================
 echo.
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando Node.js
+call :set_status "Preparando: verificando Node.js"
 where node >nul 2>nul
 if errorlevel 1 (
   echo [ERRO] Node.js nao encontrado. Instale Node.js 22.12 ou superior.
@@ -29,7 +29,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando componente de autenticacao
+call :set_status "Preparando: verificando componente de autenticação"
 if not exist "vendor\sign-in-with-chatgpt-devkit\packages\local\package.json" (
   echo [INFO] Preparando submodulo oficial...
   git submodule update --init --recursive
@@ -40,7 +40,7 @@ if not exist "vendor\sign-in-with-chatgpt-devkit\packages\local\package.json" (
   )
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando FFmpeg e FFprobe
+call :set_status "Preparando: verificando FFmpeg e FFprobe"
 if exist "tools\ffmpeg\bin" set "PATH=%ROOT%tools\ffmpeg\bin;%PATH%"
 where ffmpeg >nul 2>nul
 if errorlevel 1 (
@@ -58,7 +58,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: preparando ambiente Python
+call :set_status "Preparando: preparando ambiente Python"
 if not exist "%BACKEND_PYTHON%" (
   echo [INFO] Criando ambiente Python do backend...
   py -3.12 -m venv "%ROOT%backend\.venv" 2>nul
@@ -81,7 +81,7 @@ if errorlevel 1 (
   )
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando dependencias do aplicativo
+call :set_status "Preparando: verificando dependências do aplicativo"
 if not exist "node_modules" (
   echo [INFO] Instalando dependencias do aplicativo...
   call npm install
@@ -92,7 +92,7 @@ if not exist "node_modules" (
   )
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: iniciando backend local
+call :set_status "Preparando: iniciando backend local"
 rem Reutiliza um backend que ja esteja ativo; so encerra o processo iniciado por este launcher.
 curl.exe -fsS http://127.0.0.1:8765/health >nul 2>nul
 if errorlevel 1 (
@@ -113,7 +113,7 @@ if errorlevel 1 (
   )
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: aguardando backend ficar pronto
+call :set_status "Preparando: aguardando backend ficar pronto"
 echo [INFO] Aguardando o backend ficar pronto...
 set "BACKEND_READY="
 for /l %%i in (1,1,45) do (
@@ -147,16 +147,16 @@ if errorlevel 1 (
   exit /b 1
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando instâncias anteriores do Vite
+call :set_status "Preparando: verificando instâncias anteriores do Vite"
 powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$root=[IO.Path]::GetFullPath('%ROOT%'); $connections=Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue; foreach($connection in $connections){$process=Get-CimInstance Win32_Process -Filter ('ProcessId='+$connection.OwningProcess) -ErrorAction SilentlyContinue; if($process -and $process.CommandLine -and $process.CommandLine.Contains($root)){Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue}}; Start-Sleep -Seconds 2"
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: compilando integração e iniciando interface
+call :set_status "Preparando: compilando integração e iniciando interface"
 echo [OK] Backend, FFmpeg e FFprobe prontos.
 echo [INFO] Compilando a integração e iniciando MileClips...
 if exist "%ROOT%backend\frontend-startup.log" del /q "%ROOT%backend\frontend-startup.log" >nul 2>nul
 call npm run dev > "%ROOT%backend\frontend-startup.log" 2>&1
 set "APP_EXIT_CODE=%ERRORLEVEL%"
 if not "%APP_EXIT_CODE%"=="0" (
-  > "%TEMP%\mileclips-startup-status.txt" echo ERRO ao iniciar a interface. Consulte backend\frontend-startup.log
+  call :set_status "ERRO ao iniciar a interface. Consulte backend\frontend-startup.log"
   echo [ERRO] Falha ao iniciar a interface. Consulte backend\frontend-startup.log
 )
 call :cleanup_backend
@@ -168,4 +168,10 @@ if exist "%BACKEND_PIDFILE%" (
   for /f "usebackq delims=" %%P in ("%BACKEND_PIDFILE%") do taskkill /PID %%P /T /F >nul 2>nul
   del /q "%BACKEND_PIDFILE%" >nul 2>nul
 )
+exit /b 0
+
+
+:set_status
+set "MILECLIPS_STATUS_TEXT=%~1"
+powershell.exe -NoProfile -Command "[IO.File]::WriteAllText((Join-Path $env:TEMP 'mileclips-startup-status.txt'), $env:MILECLIPS_STATUS_TEXT, [Text.UTF8Encoding]::new($false))"
 exit /b 0
