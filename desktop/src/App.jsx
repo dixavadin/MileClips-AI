@@ -712,7 +712,7 @@ export default function App() {
                   </div>;
                 })}
               </div>}
-              {job?.clips?.length > 0 && <section className="finalAssembly" style={{ marginTop: 20, padding: 16, border: '1px solid rgba(255,255,255,.14)', borderRadius: 12 }}>
+              {(job?.clips?.length > 0 || finalStatus.status === 'completed') && <section className="finalAssembly" style={{ marginTop: 20, padding: 16, border: '1px solid rgba(255,255,255,.14)', borderRadius: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}><Clapperboard size={18} /><b>Montagem do vídeo final</b></div>
                 <p style={{ color: '#9ca3af', fontSize: 13 }}>Todos os cortes ativos precisam estar confirmados. A intro entra antes dos cortes e os créditos depois.</p>
                 <div style={{ display: 'grid', gap: 12 }}>
@@ -727,10 +727,10 @@ export default function App() {
                 {finalStatus.status === 'completed' && <div style={{ marginTop: 12 }}>
                   <p style={{ color: '#42d392' }}>✓ Vídeo final exportado com sucesso.</p>
                   <button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16} /> Baixar vídeo final</button>
-                  <button type="button" className="primaryButton" onClick={cleanupProject} style={{ marginLeft: 8 }}>Limpar intermediários...</button>
+                  {job?.clips?.length > 0 && <button type="button" className="primaryButton" onClick={cleanupProject} style={{ marginLeft: 8 }}>Limpar intermediários...</button>}
                   {finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}
                 </div>}
-                {finalStatus.status !== 'completed' && <button type="button" className="primaryButton" disabled={finalBusy || finalStatus.status === 'rendering' || !job.clips.some((clip) => !clipStates[clip.name]?.deleted) || job.clips.some((clip) => !clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject} style={{ marginTop: 14 }}>
+                {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <button type="button" className="primaryButton" disabled={finalBusy || finalStatus.status === 'rendering' || !job.clips.some((clip) => !clipStates[clip.name]?.deleted) || job.clips.some((clip) => !clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject} style={{ marginTop: 14 }}>
                   {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16} /> : <Video size={16} />} GERAR VÍDEO FINAL
                 </button>}
               </section>}
