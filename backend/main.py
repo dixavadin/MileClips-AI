@@ -436,6 +436,18 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
             score = viral_score(clip.get("text", ""), clip["end"] - clip["start"], False)
             destination = OUTPUT / f"{job_id}_corte_{index:02d}.mp4"
             render_clip(source, clip, destination, info, request.captions, transcript, music, request.face_tracking)
+            clip_subtitles = [
+                {"start": round(max(0, item["start"] - clip["start"]), 3),
+                 "end": round(min(clip["end"] - clip["start"], item["end"] - clip["start"]), 3),
+                 "text": item["text"]}
+                for item in transcript if item["start"] < clip["end"] and item["end"] > clip["start"]
+            ]
+            metadata_path = destination.with_suffix(".captions.json")
+            metadata_path.write_text(json.dumps({
+                "job_id": job_id, "source": str(source), "clip": clip, "info": info,
+                "captions": request.captions, "music": str(music) if music else None,
+                "face_tracking": request.face_tracking, "subtitles": clip_subtitles
+            }, ensure_ascii=False), encoding="utf-8")
             results.append({"name": destination.name,
                 "url": f"/outputs/{destination.name}",
                 "download_url": f"/outputs/{destination.name}/download",
@@ -455,7 +467,9 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
                 pass
         job.update(status="error", error=str(exc), message="Falha ao renderizar os cortes")
     finally:
-        cleanup_job_temp_files(job_id, job)
+        # Mantém a origem após sucesso para permitir correção das legendas; erros liberam espaço.
+        if job.get("status") != "completed":
+            cleanup_job_temp_files(job_id, job)
 
 @app.get("/health")
 def health():
@@ -652,6 +666,50 @@ def get_output_file(filename: str) -> Path:
         raise HTTPException(404, "Corte não encontrado.")
     return path
 
+
+@app.get("/outputs/{filename}/captions")
+def get_output_captions(filename: str):
+    output = get_output_file(filename)
+    metadata_path = output.with_suffix(".captions.json")
+    if not metadata_path.is_file():
+        raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
+    data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    return {"subtitles": data.get("subtitles", [])}
+
+
+@app.put("/outputs/{filename}/captions")
+def update_output_captions(filename: str, payload: dict):
+    output = get_output_file(filename)
+    metadata_path = output.with_suffix(".captions.json")
+    if not metadata_path.is_file():
+        raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
+    data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    source = Path(data.get("source", "")).resolve()
+    if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
+        raise HTTPException(410, "O vídeo original já foi removido. Gere novamente o corte para corrigir as legendas.")
+    subtitles = payload.get("subtitles")
+    if not isinstance(subtitles, list) or len(subtitles) != len(data.get("subtitles", [])):
+        raise HTTPException(400, "A quantidade de blocos de legenda não pode ser alterada.")
+    cleaned = []
+    for index, item in enumerate(subtitles):
+        text = str(item.get("text", "")).strip()
+        if len(text) > 500:
+            raise HTTPException(400, "Cada bloco de legenda deve ter até 500 caracteres.")
+        original = data["subtitles"][index]
+        cleaned.append({"start": original["start"], "end": original["end"], "text": text})
+    data["subtitles"] = cleaned
+    temp_transcript = [
+        {"start": float(item["start"]) + float(data["clip"]["start"]),
+         "end": float(item["end"]) + float(data["clip"]["start"]), "text": item["text"]}
+        for item in cleaned if item["text"]
+    ]
+    music = Path(data["music"]) if data.get("music") and Path(data["music"]).is_file() else None
+    temp_output = output.with_name(output.stem + "_corrigido.mp4")
+    render_clip(source, data["clip"], temp_output, data["info"], True,
+                temp_transcript, music, bool(data.get("face_tracking", True)))
+    temp_output.replace(output)
+    metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return {"message": "Legendas corrigidas e vídeo atualizado.", "name": filename}
 
 @app.get("/outputs/{filename}")
 def preview_output(filename: str):
