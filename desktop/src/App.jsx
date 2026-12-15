@@ -474,21 +474,37 @@ export default function App() {
 
   const saveCaptionCorrections = async () => {
     const clip = job?.clips?.[previewClipIndex];
-    if (!clip?.name) return;
-    setProjectEditsConfirmed(false);
-    setCaptionBusy(true); setCaptionStatus('Salvando texto das legendas...');
+    if (!clip?.name || captionBusy) return;
+    setCaptionBusy(true);
+    setCaptionStatus('Salvando texto das legendas...');
     try {
-      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+      const endpoint = API + '/outputs/' + encodeURIComponent(clip.name) + '/captions';
+      const response = await fetch(endpoint, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ subtitles: captionDrafts, subtitles_only: true })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar as legendas.');
-      setCaptionStatus(result.message || 'Texto das legendas salvo.');
-      setPreviewUrl('');
-      setPreviewVersion((version) => version + 1);
-    } catch (err) { setCaptionStatus(err.message || 'Falha ao corrigir as legendas.'); }
-    finally { setCaptionBusy(false); }
+
+      // Confirma a persistência lendo novamente o arquivo salvo pelo backend.
+      const verifyResponse = await fetch(endpoint, { cache: 'no-store' });
+      const saved = await verifyResponse.json();
+      if (!verifyResponse.ok) throw new Error(saved.detail || 'O texto foi enviado, mas não foi possível confirmar o salvamento.');
+      if (!Array.isArray(saved.subtitles) || saved.subtitles.length !== captionDrafts.length) {
+        throw new Error('O backend não confirmou todas as legendas salvas.');
+      }
+
+      setCaptionDrafts(saved.subtitles);
+      setCaptionTimelineByClip((current) => ({ ...current, [clip.name]: saved.subtitles }));
+      setClipStates((current) => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false } }));
+      setProjectEditsConfirmed(false);
+      setCaptionStatus('Texto salvo e confirmado. Ele será aplicado somente na renderização do vídeo final.');
+    } catch (err) {
+      setCaptionStatus(err.message || 'Falha ao corrigir as legendas.');
+    } finally {
+      setCaptionBusy(false);
+    }
   };
   useEffect(() => {
     if (!job?.id || ['completed', 'error'].includes(job.status)) return undefined;
