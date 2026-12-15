@@ -181,3 +181,21 @@
 .trackHidden{opacity:.25}
 .timelineScrubRow{margin-left:90px}
 @media(max-width:560px){.timelineToolbar{flex-wrap:wrap}.timelineZoom{margin-left:auto}.timelineRuler{margin-left:72px}.timelineTrackRow{grid-template-columns:64px minmax(0,1fr)}.timelineScrubRow{margin-left:72px}}
+
+/* Intro, créditos e transições como faixas da timeline */
+.assetTrackRow .trackLabel{height:34px}
+.timelineAssetLane{position:relative;display:flex;align-items:center;gap:8px;min-width:180px;height:34px;padding:0 10px;border:1px dashed #59627a;border-radius:3px;background:#1b2432;color:#aab6ca;font-size:9px;cursor:pointer;overflow:hidden}
+.timelineAssetLane svg{flex:none;color:#a995ff}
+.timelineAssetLane span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timelineAssetLane input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.timelineAssetLane.hasAsset{border-style:solid;border-color:#278e74;background:linear-gradient(90deg,#174b45,#1a393b);color:#c7fff0}
+.timelineAssetLane.hasAsset svg{color:#75e0bd}
+.creditsAsset.hasAsset{border-color:#997c3b;background:linear-gradient(90deg,#4b3d20,#3a3324);color:#fff0c5}
+.transitionTrackLane{position:relative;display:flex;align-items:center;gap:10px;min-width:180px;height:34px;padding:3px 8px;border:1px solid #3c4658;border-radius:3px;background:#171e2b;overflow:hidden}
+.transitionTrackLane select{max-width:190px;height:25px;padding:0 7px;border:1px solid #58627a;border-radius:4px;background:#252e40;color:#e2e8f5;font-size:9px}
+.transitionMarkers{position:absolute;inset:0;pointer-events:none}
+.transitionMarkers span{position:absolute;top:50%;transform:translate(-50%,-50%);color:#d6c5ff;font-size:13px;text-shadow:0 0 6px #a58aff}
+.finalExportOnly{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 0!important;border:0!important;background:transparent!important}
+.finalExportOnly>.primaryButton{margin:0!important}
+.finalExportDone{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.finalExportDone p{margin:0;color:#65d6a6;font-size:12px}
