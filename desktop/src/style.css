@@ -226,3 +226,16 @@
 
 .transitionInlineIcon{position:absolute;z-index:5;top:50%;transform:translate(-50%,-50%);width:19px;height:19px;padding:0;border:1px solid #a894ff;border-radius:50%;background:#352b57;color:#e2d7ff;font-size:11px;line-height:17px;cursor:pointer;box-shadow:0 0 8px #9c82ff55}
 .transitionInlineIcon:hover{background:#59458c}
+
+.previewWorkspaceExpanded{position:fixed!important;z-index:850!important;inset:10px!important;display:grid!important;grid-template-columns:minmax(220px,28%) minmax(0,1fr);grid-template-rows:auto auto 1fr;gap:12px;overflow:auto!important;margin:0!important;padding:16px!important;background:#0b111d!important;box-shadow:0 0 0 9999px #02040bdc,0 24px 90px #000}
+.previewWorkspaceExpanded .previewHead{grid-column:1/-1;grid-row:1}
+.previewWorkspaceExpanded .phone{grid-column:1;grid-row:2;align-self:start;justify-self:center;width:min(100%,300px);height:min(52vh,540px);margin:0}
+.previewWorkspaceExpanded .previewStats{grid-column:1;grid-row:3;align-self:start}
+.previewWorkspaceExpanded .capcutTimeline{position:relative!important;inset:auto!important;grid-column:2;grid-row:2/4;display:flex;flex-direction:column;min-width:0;max-height:none;overflow:auto;margin:0!important;box-shadow:none}
+.previewWorkspaceExpanded .timelineViewport{flex:1;min-height:50vh;overflow:auto}
+@media(max-width:850px){.previewWorkspaceExpanded{grid-template-columns:1fr;grid-template-rows:auto minmax(220px,35vh) auto 1fr}.previewWorkspaceExpanded .phone{grid-column:1;grid-row:2;height:35vh}.previewWorkspaceExpanded .previewStats{grid-column:1;grid-row:3}.previewWorkspaceExpanded .capcutTimeline{grid-column:1;grid-row:4}.previewWorkspaceExpanded .timelineViewport{min-height:35vh}}
+.confirmProjectEdits{border-color:#2d9c77!important;background:linear-gradient(135deg,#155f4b,#208b68)!important;color:#eafff5!important}
+.confirmProjectEdits:disabled{opacity:.85;cursor:default}
+.headerStatuses{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.updateStatus{display:flex;align-items:center;gap:6px;max-width:340px;font-size:10px;color:#9aa7bd;text-align:right}
+.update-success{color:#63d6a5}.update-warning{color:#e6b66c}.update-checking{color:#a995ff}
