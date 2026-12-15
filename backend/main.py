@@ -931,7 +931,8 @@ def cleanup_project(job_id: str, payload: dict):
         path.unlink(missing_ok=True)
         path.with_suffix(".captions.json").unlink(missing_ok=True)
         path.with_suffix(".ass").unlink(missing_ok=True)
-    return {"message": "Arquivos intermediários removidos. O vídeo final foi preservado."}
+    shutil.rmtree(FINAL_ASSETS / job_id, ignore_errors=True)
+    return {"message": "Arquivos intermediários, intro, créditos e recursos temporários removidos. O vídeo final foi preservado."}
 
 
 @app.get("/outputs")
