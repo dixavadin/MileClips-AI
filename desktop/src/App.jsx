@@ -32,6 +32,9 @@ export default function App() {
   const [captionStatus, setCaptionStatus] = useState('');
   const [captionModalOpen, setCaptionModalOpen] = useState(false);
   const [captionIndex, setCaptionIndex] = useState(0);
+  const previewVideoRef = useRef(null);
+  const [playheadTime, setPlayheadTime] = useState(0);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [clipStates, setClipStates] = useState({});
   const [fadeIn, setFadeIn] = useState(0);
@@ -351,6 +354,22 @@ export default function App() {
     finally { setAiEditBusy(false); }
   };
 
+  const seekPreview = (event) => {
+    const video = previewVideoRef.current;
+    if (!video) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width));
+    const duration = Number(video.duration || job?.clips?.[previewClipIndex]?.duration || 0);
+    if (duration > 0) { video.currentTime = ratio * duration; setPlayheadTime(video.currentTime); }
+  };
+
+  const togglePreviewPlayback = async () => {
+    const video = previewVideoRef.current;
+    if (!video) return;
+    if (video.paused) { try { await video.play(); setVideoPlaying(true); } catch {} }
+    else { video.pause(); setVideoPlaying(false); }
+  };
+
   const saveClipEdits = async () => {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name) return;
@@ -655,8 +674,8 @@ export default function App() {
               </div>
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
-                  previewUrl ? <video className="previewVideo" key={job.clips[previewClipIndex]?.name}
-                    src={previewUrl} controls playsInline preload="metadata" />
+                  previewUrl ? <video ref={previewVideoRef} className="previewVideo" key={job.clips[previewClipIndex]?.name}
+                    src={previewUrl} controls playsInline preload="metadata" onTimeUpdate={(event) => setPlayheadTime(event.currentTarget.currentTime)} onPlay={() => setVideoPlaying(true)} onPause={() => setVideoPlaying(false)} onLoadedMetadata={(event) => setPlayheadTime(event.currentTarget.currentTime)} />
                     : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
                 ) : (
                   <div className="phoneScreen">
@@ -671,6 +690,41 @@ export default function App() {
                 <div><b>MP4</b><small>Formato</small></div>
                 <div><b>H.264</b><small>Codec</small></div>
               </div>
+
+              {job?.clips?.length > 0 && (() => {
+                const activeClip = job.clips[previewClipIndex];
+                const duration = Math.max(0.1, Number(activeClip?.duration || 0));
+                const safeTime = Math.min(duration, Math.max(0, playheadTime));
+                const playPercent = (safeTime / duration) * 100;
+                return <section className="capcutTimeline">
+                  <div className="timelineTopbar">
+                    <div><b><Scissors size={15}/> Linha do tempo</b><small>{activeClip?.name || 'Corte selecionado'}</small></div>
+                    <div className="timelineTransport"><span>{safeTime.toFixed(1)}s / {duration.toFixed(1)}s</span><button type="button" onClick={togglePreviewPlayback} disabled={!previewUrl}>{videoPlaying ? 'Ⅱ' : '▶'}</button></div>
+                  </div>
+                  <div className="timelineViewport">
+                    <div className="timelineRuler"><span>00:00</span><span>{(duration*.25).toFixed(1)}s</span><span>{(duration*.5).toFixed(1)}s</span><span>{(duration*.75).toFixed(1)}s</span><span>{duration.toFixed(1)}s</span></div>
+                    <div className="timelineTrackRow">
+                      <div className="trackLabel"><Video size={13}/> VÍDEO</div>
+                      <div className="trackLane videoLane" onClick={seekPreview}>
+                        <div className="videoClipBlock"><span className="videoClipName">{activeClip?.name || 'Vídeo'}</span></div>
+                        <div className="timelinePlayhead" style={{left:playPercent+'%'}}><i/></div>
+                      </div>
+                    </div>
+                    <div className="timelineTrackRow">
+                      <div className="trackLabel"><Subtitles size={13}/> TEXTO</div>
+                      <div className="trackLane captionLane">
+                        {captionDrafts.map((caption,index)=>{const left=Math.max(0,Math.min(100,(Number(caption.start||0)/duration)*100));const width=Math.max(2,Math.min(100-left,((Number(caption.end||0)-Number(caption.start||0))/duration)*100));return <button type="button" key={index} className={'captionTimelineBlock '+(captionIndex===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>;})}
+                        <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
+                      </div>
+                    </div>
+                    <div className="timelineScrubRow">
+                      <label>IN <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimStart(e.target.value)}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
+                      <label>OUT <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimEnd(e.target.value)}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
+                    </div>
+                  </div>
+                  <div className="timelineHint">Clique na faixa para posicionar o indicador. Clique em um bloco de legenda para editá-lo.</div>
+                </section>;
+              })()}
               {job?.clips?.length > 0 && <div className="previewEdit">
                 <div className="previewEditHeader"><div><span className="fieldLabel">EDIÇÃO DO CORTE {previewClipIndex + 1}</span><p>Faça ajustes sem sair da prévia do vídeo.</p></div><span className={clipStates[job?.clips?.[previewClipIndex]?.name]?.approved ? 'approvalPill approved' : 'approvalPill'}>{clipStates[job?.clips?.[previewClipIndex]?.name]?.approved ? '✓ Aprovado' : 'Em edição'}</span></div>
                 <div className="editControlGrid">
