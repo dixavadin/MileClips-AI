@@ -1011,7 +1011,8 @@ def update_output_captions(filename: str, payload: dict):
         cleaned.append({"start": original["start"], "end": original["end"], "text": text})
     data["subtitles"] = cleaned
     edit_settings = data.get("edit_settings", {})
-    original_clip = data["clip"]
+    original_clip = data.get("base_clip", data["clip"])
+    data["base_clip"] = original_clip
     trim_start = float(edit_settings.get("trim_start", 0) or 0)
     trim_end = float(edit_settings.get("trim_end", 0) or 0)
     edited_clip = {**original_clip,
