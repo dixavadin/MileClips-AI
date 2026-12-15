@@ -3,7 +3,7 @@ import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
   CheckCircle2, AlertCircle, Loader2, Download, Clapperboard, Settings2,
-  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, Magnet, ZoomIn, ZoomOut, Pencil
+  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, Magnet, ZoomIn, ZoomOut, Pencil, Maximize2, Minimize2, AudioLines, Clapperboard
 } from 'lucide-react';
 
 const API = 'http://127.0.0.1:8765';
@@ -55,6 +55,10 @@ export default function App() {
   const [selectedTransition, setSelectedTransition] = useState('cut');
   const [introFile, setIntroFile] = useState(null);
   const [creditsFile, setCreditsFile] = useState(null);
+  const [audioFile, setAudioFile] = useState(null);
+  const [timelineExpanded, setTimelineExpanded] = useState(false);
+  const [captionTimelineByClip, setCaptionTimelineByClip] = useState({});
+  const [showTransitionPicker, setShowTransitionPicker] = useState(false);
   const [finalStatus, setFinalStatus] = useState({ status: 'not_started' });
   const [finalBusy, setFinalBusy] = useState(false);
   const [savedProjects, setSavedProjects] = useState([]);
@@ -190,10 +194,13 @@ export default function App() {
         const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions');
         if (!response.ok) return null;
         const data = await response.json();
-        return [clip.name, { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} }];
+        return [clip.name, { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {}, subtitles: data.subtitles || [] }];
       } catch { return null; }
     })).then((entries) => {
-      if (active) setClipStates((current) => ({ ...current, ...Object.fromEntries(entries.filter(Boolean)) }));
+      if (!active) return;
+      const valid=entries.filter(Boolean);
+      setClipStates(current => ({...current,...Object.fromEntries(valid.map(([name,value])=>[name,{approved:value.approved,deleted:value.deleted,edit_settings:value.edit_settings}]))}));
+      setCaptionTimelineByClip(Object.fromEntries(valid.map(([name,value])=>[name,value.subtitles])));
     });
     return () => { active = false; };
   }, [job?.status, job?.clips]);
@@ -270,19 +277,19 @@ export default function App() {
     const response = await fetch(API + '/projects/' + job.id + '/assets/' + kind, { method: 'POST', body: form });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Falha ao enviar recurso.');
-    setDownloadMessage((kind === 'intro' ? 'Intro' : 'Créditos') + ' salvo no projeto.');
+    setDownloadMessage((kind === 'intro' ? 'Intro' : kind === 'credits' ? 'Créditos' : 'Áudio') + ' salvo no projeto.');
   };
 
   const renderFinalProject = async () => {
     if (!job?.id) return;
     setFinalBusy(true); setFinalStatus({ status: 'rendering', message: 'Preparando montagem final...' });
     try {
-      for (const [kind, selectedFile] of [['intro', introFile], ['credits', creditsFile]]) {
+      for (const [kind, selectedFile] of [['intro', introFile], ['credits', creditsFile], ['audio', audioFile]]) {
         if (selectedFile) await uploadProjectAsset(kind, selectedFile);
       }
       const response = await fetch(API + '/projects/' + job.id + '/render', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: selectedTransition })
+        body: JSON.stringify({ transition: selectedTransition, audio: !!audioFile })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível iniciar a exportação.');
@@ -699,7 +706,7 @@ export default function App() {
 
 
               {job?.clips?.length > 0 && (() => {
-                const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))}));
+                const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))})).filter(item=>!clipStates[item.clip.name]?.deleted);
                 const totalDuration = timelineClips.reduce((sum,item)=>sum+item.duration,0) || 0.1;
                 let offset = 0;
                 const segments = timelineClips.map(item=>{const segment={...item,offset};offset+=item.duration;return segment;});
@@ -708,7 +715,7 @@ export default function App() {
                 const safeTime = Math.min(duration,Math.max(0,playheadTime));
                 const globalTime = (activeSegment?.offset||0)+safeTime;
                 const playPercent = (globalTime/totalDuration)*100;
-                return <section className="capcutTimeline">
+                return <section className={'capcutTimeline '+(timelineExpanded?'timelineExpanded':'')}>
                   <div className="timelineToolbar">
                     <div className="timelineToolGroup">
                       <button type="button" title="Adicionar legenda" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Plus size={17}/></button>
@@ -720,11 +727,17 @@ export default function App() {
                       <button type="button" title="Refazer usando ajustes copiados" disabled={!copiedEditSettings} onClick={()=>{setTrimStart(copiedEditSettings.trim_start);setTrimEnd(copiedEditSettings.trim_end);setFadeIn(copiedEditSettings.fade_in);setFadeOut(copiedEditSettings.fade_out);}}><Redo2 size={16}/></button>
                       <button type="button" title="Excluir corte selecionado" onClick={()=>{if(window.confirm('Excluir este corte do projeto? O arquivo original será preservado até a limpeza confirmada.'))saveClipState({deleted:true});}}><Trash2 size={16}/></button>
                     </div>
+                    <div className="timelineAssetTools">
+                      <label title="Adicionar intro"><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/></label>
+                      <label title="Adicionar créditos"><Video size={15}/><input type="file" accept="video/*" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/></label>
+                      <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/></label>
+                      <button type="button" title="Transições" onClick={()=>setShowTransitionPicker(v=>!v)}><SplitIcon size={15}/></button>
+                    </div>
                     <div className="timelineZoom"><button type="button" title="Diminuir zoom" onClick={()=>setTimelineZoom(v=>Math.max(60,v-10))}><ZoomOut size={14}/></button><input aria-label="Zoom da timeline" type="range" min="60" max="180" step="10" value={timelineZoom} onChange={e=>setTimelineZoom(Number(e.target.value))}/><button type="button" title="Aumentar zoom" onClick={()=>setTimelineZoom(v=>Math.min(180,v+10))}><ZoomIn size={14}/></button><button type="button" className={timelineSnap?'toolActive':''} title="Encaixe magnético" onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={15}/></button></div>
                   </div>
                   <div className="timelineTopbar">
                     <div><b><Scissors size={15}/> Linha do tempo</b><small>{segments.length} cortes · {totalDuration.toFixed(1)}s de projeto</small></div>
-                    <div className="timelineTransport"><span>{safeTime.toFixed(1)}s / {duration.toFixed(1)}s</span><button type="button" onClick={togglePreviewPlayback} disabled={!previewUrl}>{videoPlaying ? 'Ⅱ' : '▶'}</button></div>
+                    <div className="timelineTransport"><button type="button" title="Expandir/recolher timeline" onClick={()=>setTimelineExpanded(v=>!v)}>{timelineExpanded?<Minimize2 size={15}/>:<Maximize2 size={15}/>}</button><span>{safeTime.toFixed(1)}s / {duration.toFixed(1)}s</span><button type="button" onClick={togglePreviewPlayback} disabled={!previewUrl}>{videoPlaying ? 'Ⅱ' : '▶'}</button></div>
                   </div>
                   <div className="timelineViewport" style={{'--timeline-zoom':timelineZoom/100}}>
                     <div className="timelineRuler"><span>00:00</span><span>{(totalDuration*.25).toFixed(1)}s</span><span>{(totalDuration*.5).toFixed(1)}s</span><span>{(totalDuration*.75).toFixed(1)}s</span><span>{totalDuration.toFixed(1)}s</span></div>
@@ -757,10 +770,11 @@ export default function App() {
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
-                        {timelineTrackVisible && activeSegment && captionDrafts.map((caption,index)=>{const left=((activeSegment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={index} className={'captionTimelineBlock '+(captionIndex===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>;})}
+                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className="captionTimelineBlock" style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setPreviewClipIndex(segment.index);setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>}))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
+                    <div className="timelineTrackRow audioTimelineRow"><div className="trackLabel"><AudioLines size={13}/><b>ÁUDIO</b></div><label className={'audioAssetLane '+(audioFile?'hasAsset':'')}><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/><AudioLines size={14}/><span>{audioFile?audioFile.name:'Adicionar música ou áudio local'}</span></label></div>
                     <div className="timelineScrubRow">
                       <label>IN <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimStart(e.target.value)}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
                       <label>OUT <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimEnd(e.target.value)}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
