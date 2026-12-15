@@ -147,6 +147,8 @@ if errorlevel 1 (
   exit /b 1
 )
 
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando instâncias anteriores do Vite
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$root=[IO.Path]::GetFullPath('%ROOT%'); $connections=Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue; foreach($connection in $connections){$process=Get-CimInstance Win32_Process -Filter ('ProcessId='+$connection.OwningProcess) -ErrorAction SilentlyContinue; if($process -and $process.CommandLine -and $process.CommandLine.Contains($root)){Stop-Process -Id $process.ProcessId -Force -ErrorAction SilentlyContinue}}; Start-Sleep -Seconds 2"
 > "%TEMP%\mileclips-startup-status.txt" echo Preparando: compilando integração e iniciando interface
 echo [OK] Backend, FFmpeg e FFprobe prontos.
 echo [INFO] Compilando a integração e iniciando MileClips...
