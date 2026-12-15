@@ -50,7 +50,7 @@ $timer.Add_Tick({
     if ($script:position -ge ($track.Width - $bar.Width)) { $script:direction = -1 }
     if ($script:position -le 0) { $script:direction = 1 }
     $bar.Left = $script:position
-    $mileWindow = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowTitle -like '*MileClips*' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    $mileWindow = Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $PID -and $_.MainWindowTitle -like '*MileClips*' -and $_.MainWindowHandle -ne 0 } | Select-Object -First 1
     if ($mileWindow) { $timer.Stop(); $form.Close(); return }
     if ($script:launcherProcess -and $script:launcherProcess.HasExited) {
         $timer.Stop()
