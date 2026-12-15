@@ -490,12 +490,14 @@ export default function App() {
               </section>
             </div>
 
-            <ChatGPTPanel onAvailabilityChange={setGptAccess} />
-            <div className="tip">
-              <div className="tipIcon"><Sparkles size={18} /></div>
-              <div>
-                <b>ChatGPT escolhe os melhores cortes</b>
-                <p>Após a transcrição local, os textos dos trechos e seus timestamps são enviados automaticamente à OpenAI para seleção. O vídeo original e a renderização permanecem neste computador.</p>
+            <div className="rightExtras">
+              <ChatGPTPanel onAvailabilityChange={setGptAccess} />
+              <div className="tip">
+                <div className="tipIcon"><Sparkles size={18} /></div>
+                <div>
+                  <b>ChatGPT escolhe os melhores cortes</b>
+                  <p>Após a transcrição local, os textos dos trechos e seus timestamps são enviados automaticamente à OpenAI para seleção. O vídeo original e a renderização permanecem neste computador.</p>
+                </div>
               </div>
             </div>
           </section>
