@@ -572,9 +572,8 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
                 pass
         job.update(status="error", error=str(exc), message="Falha ao renderizar os cortes")
     finally:
-        # Mantém a origem após sucesso para permitir correção das legendas; erros liberam espaço.
-        if job.get("status") != "completed":
-            # Preserve all source and intermediate assets until final video export succeeds.
+        # Preserve source and intermediate assets until final video export succeeds.
+        pass
 
 @app.get("/health")
 def health():
