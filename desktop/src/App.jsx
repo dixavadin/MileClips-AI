@@ -46,6 +46,9 @@ export default function App() {
   const [creditsFile, setCreditsFile] = useState(null);
   const [finalStatus, setFinalStatus] = useState({ status: 'not_started' });
   const [finalBusy, setFinalBusy] = useState(false);
+  const [savedProjects, setSavedProjects] = useState([]);
+  const [projectToLoad, setProjectToLoad] = useState('');
+  const [projectsBusy, setProjectsBusy] = useState(false);
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -183,6 +186,35 @@ export default function App() {
     });
     return () => { active = false; };
   }, [job?.status, job?.clips]);
+
+  const refreshSavedProjects = async () => {
+    try {
+      const response = await fetch(API + '/projects');
+      const data = await response.json();
+      if (response.ok) {
+        setSavedProjects(data.projects || []);
+        if (!projectToLoad && data.projects?.length) setProjectToLoad(data.projects[0].id);
+      }
+    } catch {}
+  };
+
+  useEffect(() => { refreshSavedProjects(); }, []);
+
+  const reopenSavedProject = async () => {
+    if (!projectToLoad) return;
+    setProjectsBusy(true); setError('');
+    try {
+      const response = await fetch(API + '/projects/' + projectToLoad);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível abrir o projeto.');
+      setJob(data); setPreviewClipIndex(0); setPreviewCandidateId(null);
+      setClipStates({});
+      setFinalStatus(data.final_status || { status: 'not_started' });
+      setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]);
+      setCaptionStatus('Projeto carregado do armazenamento local.');
+    } catch (err) { setError(err.message); }
+    finally { setProjectsBusy(false); }
+  };
 
   useEffect(() => {
     if (!job?.id || job?.status !== 'completed') return;
@@ -485,6 +517,22 @@ export default function App() {
 
         <div className="content">
           <section className="left">
+            <div className="panel" style={{ marginBottom: 16 }}>
+              <div className="panelTitle">
+                <span className="step"><FolderOpen size={17} /></span>
+                <div><h2>Projetos salvos</h2><p>Reabra projetos e continue a edição neste computador.</p></div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <select value={projectToLoad} onChange={(e) => setProjectToLoad(e.target.value)} style={{ flex: 1, minWidth: 180 }}>
+                  <option value="">Selecione um projeto...</option>
+                  {savedProjects.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.clips} cortes{item.final_ready ? ' · final exportado' : ''}</option>)}
+                </select>
+                <button type="button" className="primaryButton" disabled={!projectToLoad || projectsBusy} onClick={reopenSavedProject}>
+                  {projectsBusy ? <Loader2 className="spin" size={15} /> : <FolderOpen size={15} />} Abrir projeto
+                </button>
+                <button type="button" className="paste" onClick={refreshSavedProjects}>Atualizar</button>
+              </div>
+            </div>
             <div className="panel source">
               <div className="panelTitle">
                 <span className="step">01</span>
