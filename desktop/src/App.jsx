@@ -27,6 +27,9 @@ export default function App() {
   const [previewError, setPreviewError] = useState('');
   const [downloadBusy, setDownloadBusy] = useState('');
   const [downloadMessage, setDownloadMessage] = useState('');
+  const [captionDrafts, setCaptionDrafts] = useState([]);
+  const [captionBusy, setCaptionBusy] = useState(false);
+  const [captionStatus, setCaptionStatus] = useState('');
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -137,6 +140,35 @@ export default function App() {
     };
   }, [job?.status, job?.clips, previewClipIndex]);
 
+  useEffect(() => {
+    const clip = job?.status === 'completed' ? job?.clips?.[previewClipIndex] : null;
+    if (!clip?.name) { setCaptionDrafts([]); setCaptionStatus(''); return undefined; }
+    let active = true;
+    setCaptionStatus('Carregando legendas...');
+    fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
+      .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
+    return () => { active = false; };
+  }, [job?.status, job?.clips, previewClipIndex]);
+
+  const saveCaptionCorrections = async () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name) return;
+    setCaptionBusy(true); setCaptionStatus('Aplicando correções e renderizando novamente...');
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtitles: captionDrafts })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar as legendas.');
+      setCaptionStatus(result.message || 'Legendas atualizadas.');
+      setPreviewUrl('');
+      setPreviewClipIndex((current) => current);
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao corrigir as legendas.'); }
+    finally { setCaptionBusy(false); }
+  };
   useEffect(() => {
     if (!job?.id || ['completed', 'error'].includes(job.status)) return undefined;
     const timer = setInterval(() => {
@@ -443,6 +475,18 @@ export default function App() {
                     onClick={() => downloadClip(clip)}>{downloadBusy === clip.name ? <Loader2 className="spin" size={16} /> : <Download size={16} />}</button>
                 </div>)}
               </div>}
+              {job?.clips?.length > 0 && <section className="captionEditor" style={{ marginTop: 18, padding: 16, border: '1px solid rgba(255,255,255,.12)', borderRadius: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><Subtitles size={18} /><b>Corrigir legendas — Corte {previewClipIndex + 1}</b></div>
+                <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 12px' }}>Revise os textos abaixo. Os tempos e a sincronização serão preservados. Ao salvar, o vídeo será renderizado novamente com as correções.</p>
+                {captionStatus && <p className="chatNotice">{captionStatus}</p>}
+                {captionDrafts.map((item, index) => <label key={index} style={{ display: 'block', marginBottom: 10 }}>
+                  <small style={{ display: 'block', color: '#9ca3af', marginBottom: 4 }}>{Number(item.start).toFixed(1)}s – {Number(item.end).toFixed(1)}s</small>
+                  <textarea value={item.text} rows={2} onChange={(event) => setCaptionDrafts((current) => current.map((caption, i) => i === index ? { ...caption, text: event.target.value } : caption))} style={{ width: '100%', resize: 'vertical', borderRadius: 8, padding: 9, background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,.16)' }} />
+                </label>)}
+                <button type="button" className="primaryButton" disabled={captionBusy || !captionDrafts.length} onClick={saveCaptionCorrections} style={{ marginTop: 8 }}>
+                  {captionBusy ? <Loader2 className="spin" size={16} /> : <Subtitles size={16} />} Salvar legendas e atualizar corte
+                </button>
+              </section>
             </div>
 
             <ChatGPTPanel onAvailabilityChange={setGptAccess} />
