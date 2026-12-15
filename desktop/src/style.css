@@ -223,3 +223,6 @@
 .timelineExpanded .captionLane{height:52px}
 .timelineExpanded .captionTimelineBlock{height:44px}
 @media(max-width:700px){.timelineAssetTools{order:3;width:100%}.timelineToolbar{flex-wrap:wrap}.transitionPicker{margin-left:0}}
+
+.transitionInlineIcon{position:absolute;z-index:5;top:50%;transform:translate(-50%,-50%);width:19px;height:19px;padding:0;border:1px solid #a894ff;border-radius:50%;background:#352b57;color:#e2d7ff;font-size:11px;line-height:17px;cursor:pointer;box-shadow:0 0 8px #9c82ff55}
+.transitionInlineIcon:hover{background:#59458c}
