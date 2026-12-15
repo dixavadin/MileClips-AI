@@ -953,13 +953,43 @@ def render_final_project(job_id: str, settings: dict):
         found = next(iter(folder.glob(f"{kind}.*")), None) if folder.exists() else None
         if found and found.is_file():
             segments.append(found)
-    segments.extend(path for path, _ in active)
+    work = folder / "render" if folder.exists() else FINAL_ASSETS / job_id / "render"
+    work.mkdir(parents=True, exist_ok=True)
+    # Apply edited caption text only once, during final export. Saving caption
+    # drafts never invokes FFmpeg or re-renders individual cuts.
+    rendered_clips = []
+    for clip_index, (clip_path, metadata) in enumerate(active):
+        subtitles = metadata.get("subtitles", [])
+        source_video = Path(metadata.get("source", "")).resolve()
+        if metadata.get("captions_pending_render"):
+            if not source_video.is_file() or not any(source_video == root or root in source_video.parents for root in (INPUTS.resolve(),)):
+                raise RuntimeError(f"Não foi possível localizar o vídeo original para aplicar as legendas de {clip_path.name}.")
+            original_clip = metadata.get("base_clip", metadata.get("clip", {}))
+            edit_settings = metadata.get("edit_settings", {})
+            trim_start = float(edit_settings.get("trim_start", 0) or 0)
+            trim_end = float(edit_settings.get("trim_end", 0) or 0)
+            edited_clip = {**original_clip,
+                           "start": float(original_clip["start"]) + trim_start,
+                           "end": float(original_clip["end"]) - trim_end}
+            transcript = [
+                {"start": float(item["start"]) + float(original_clip["start"]),
+                 "end": float(item["end"]) + float(original_clip["start"]),
+                 "text": str(item.get("text", ""))}
+                for item in subtitles if str(item.get("text", "")).strip()
+            ]
+            music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
+            final_clip_path = work / f"final_caption_{clip_index:02d}.mp4"
+            render_clip(source_video, edited_clip, final_clip_path, metadata["info"], True,
+                        transcript, music, bool(metadata.get("face_tracking", True)),
+                        edit_settings=edit_settings)
+            rendered_clips.append(final_clip_path)
+        else:
+            rendered_clips.append(clip_path)
+    segments.extend(rendered_clips)
     if folder.exists():
         found = next(iter(folder.glob("credits.*")), None)
         if found and found.is_file():
             segments.append(found)
-    work = folder / "render" if folder.exists() else FINAL_ASSETS / job_id / "render"
-    work.mkdir(parents=True, exist_ok=True)
     normalized = []
     fade = FINAL_TRANSITIONS[transition]["fade"]
     for index, source in enumerate(segments):
