@@ -1,7 +1,8 @@
 Set shell = CreateObject("WScript.Shell")
 Set fso = CreateObject("Scripting.FileSystemObject")
 root = fso.GetParentFolderName(WScript.ScriptFullName)
-splash = fso.BuildPath(root, "iniciar_mileclips_splash.ps1")
+splash = fso.BuildPath(root, "iniciar_mileclips_splash.hta")
 shell.CurrentDirectory = root
-command = "powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -File """ & splash & """"
-shell.Run command, 0, True
+Set env = shell.Environment("PROCESS")
+env("MILECLIPS_LAUNCHED_BY_SPLASH") = "1"
+shell.Run "mshta.exe """ & splash & """", 1, True
