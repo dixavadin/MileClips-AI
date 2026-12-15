@@ -60,6 +60,11 @@ export default function App() {
   const [projectEditsConfirmed, setProjectEditsConfirmed] = useState(false);
   const [confirmingEdits, setConfirmingEdits] = useState(false);
   const [startupStatus, setStartupStatus] = useState({state:'checking', message:'Verificando atualização...'});
+  const [activePage, setActivePage] = useState('new');
+  const [branding, setBranding] = useState({ name: 'MileClips AI', logoDataUrl: '' });
+  const [brandingDraft, setBrandingDraft] = useState({ name: 'MileClips AI', logoDataUrl: '' });
+  const [brandingBusy, setBrandingBusy] = useState(false);
+  const [brandingMessage, setBrandingMessage] = useState('');
   const [captionTimelineByClip, setCaptionTimelineByClip] = useState({});
   const [showTransitionPicker, setShowTransitionPicker] = useState(false);
   const [finalStatus, setFinalStatus] = useState({ status: 'not_started' });
@@ -77,6 +82,10 @@ export default function App() {
   const [gptEvaluations, setGptEvaluations] = useState([]);
   const [gptMessage, setGptMessage] = useState('');
   const autoSelectionJob = useRef(null);
+
+  useEffect(() => {
+    window.mileclips?.getBranding?.().then((value) => { if (value) { setBranding(value); setBrandingDraft(value); } }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     const unsubscribe = window.mileclips?.onStartupStatus?.(setStartupStatus);
@@ -246,6 +255,22 @@ export default function App() {
       setError(err.message);
       setJob((current) => ({ ...current, clips: job.clips }));
     }
+  };
+
+  const reopenSavedProjectFor = async (projectId) => {
+    if (!projectId) return;
+    setProjectToLoad(projectId);
+    setProjectsBusy(true); setError('');
+    try {
+      const response = await fetch(API + '/projects/' + projectId);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível abrir o projeto.');
+      setJob(data); setPreviewClipIndex(0); setPreviewCandidateId(null); setClipStates({});
+      setFinalStatus(data.final_status || { status: 'not_started' });
+      setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]);
+      setCaptionStatus('Projeto carregado do armazenamento local.');
+    } catch (err) { setError(err.message); }
+    finally { setProjectsBusy(false); }
   };
 
   const reopenSavedProject = async () => {
@@ -571,38 +596,78 @@ export default function App() {
     }
   };
 
+  const saveBranding = async () => {
+    setBrandingBusy(true); setBrandingMessage('');
+    try {
+      const saved = await window.mileclips.saveBranding(brandingDraft);
+      setBranding(saved); setBrandingDraft(saved);
+      setBrandingMessage('Identidade visual salva e aplicada. Reinicie o aplicativo para atualizar a tela de inicialização.');
+    } catch (err) { setBrandingMessage(err.message || 'Não foi possível salvar as configurações.'); }
+    finally { setBrandingBusy(false); }
+  };
+
+  const chooseBrandLogo = (selectedFile) => {
+    if (!selectedFile) return;
+    if (!['image/png','image/jpeg'].includes(selectedFile.type)) { setBrandingMessage('Use uma imagem PNG ou JPG.'); return; }
+    if (selectedFile.size > 3 * 1024 * 1024) { setBrandingMessage('A logo deve ter no máximo 3 MB.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => setBrandingDraft(current => ({ ...current, logoDataUrl: String(reader.result || '') }));
+    reader.onerror = () => setBrandingMessage('Não foi possível ler a imagem selecionada.');
+    reader.readAsDataURL(selectedFile);
+  };
+
   const engineReady = health?.status === 'ok' && health?.ffmpeg && health?.ffprobe;
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brandIcon"><Scissors size={23} /></div>
-          <div><b>MileClips</b><small>AI STUDIO</small></div>
+          <div className="brandIcon">{branding.logoDataUrl ? <img src={branding.logoDataUrl} alt="Logo"/> : <Scissors size={23}/>}</div>
+          <div><b>{branding.name}</b><small>STUDIO DE CRIAÇÃO</small></div>
         </div>
-        <div className="nav active"><Clapperboard size={18} /> Novo projeto</div>
-        <div className="nav"><Video size={18} /> Meus cortes</div>
-        <div className="nav"><Settings2 size={18} /> Configurações</div>
+        <button type="button" className={"nav "+(activePage==='new'?'active':'')} onClick={()=>setActivePage('new')}><Clapperboard size={18}/> Novo projeto</button>
+        <button type="button" className={"nav "+(activePage==='library'?'active':'')} onClick={()=>{setActivePage('library');refreshSavedProjects();}}><Video size={18}/> Meus cortes</button>
+        <button type="button" className={"nav "+(activePage==='settings'?'active':'')} onClick={()=>setActivePage('settings')}><Settings2 size={18}/> Configurações</button>
         <div className="sideBottom">
           <div className="local">
             <span className="dot" />
             <div><b>Motor local</b><small>{engineReady ? 'API, FFmpeg e FFprobe conectados' : health?.status === 'offline' ? 'Backend offline' : health?.missing?.length ? 'Falta: ' + health.missing.join(' e ') : 'Verificando dependências locais'}</small></div>
           </div>
-          <small className="version">MILECLIPS AI · v0.1.0</small>
+          <small className="version">{branding.name.toUpperCase()} · v0.1.0</small>
         </div>
       </aside>
 
       <main>
         <header>
           <div>
-            <span className="eyebrow">ESTÚDIO DE CRIAÇÃO</span>
+            <span className="eyebrow">{branding.name.toUpperCase()}</span>
             <h1>Transforme vídeos em cortes.</h1>
             <p>Encontre os melhores momentos e automatize a edição.</p>
           </div>
           <div className="headerStatuses"><div className="localBadge"><span className="dot" /> PROCESSAMENTO LOCAL</div><div className={"updateStatus update-"+startupStatus.state}><Loader2 size={13} className={startupStatus.state==="checking"?"spin":""}/>{startupStatus.message}</div></div>
         </header>
 
-        <div className="content">
+        {activePage === 'settings' ? <section className="settingsPage">
+          <div className="pageHeading"><span className="eyebrow">PERSONALIZAÇÃO</span><h1>Configurações</h1><p>Defina a identidade visual que será usada em todo o MileClips.</p></div>
+          <div className="panel settingsPanel">
+            <div className="panelTitle"><span className="step"><Settings2 size={17}/></span><div><h2>Identidade do aplicativo</h2><p>Na primeira execução, o padrão é MileClips AI com a logomarca original.</p></div></div>
+            <label className="fieldLabel">NOME DO APLICATIVO</label>
+            <input className="brandingInput" value={brandingDraft.name} maxLength={48} onChange={event=>setBrandingDraft(current=>({...current,name:event.target.value}))} placeholder="MileClips AI"/>
+            <label className="fieldLabel">LOGOMARCA (PNG OU JPG · ATÉ 3 MB)</label>
+            <div className="brandingLogoRow">
+              <div className="brandingLogoPreview">{brandingDraft.logoDataUrl ? <img src={brandingDraft.logoDataUrl} alt="Prévia da logo"/> : <div className="brandIcon"><Scissors size={25}/></div>}</div>
+              <label className="uploadBrandLogo">Escolher imagem<input type="file" accept="image/png,image/jpeg" onChange={event=>chooseBrandLogo(event.target.files?.[0])}/></label>
+              <button type="button" className="editSecondary" onClick={()=>setBrandingDraft(current=>({...current,logoDataUrl:''}))}>Usar logo padrão</button>
+            </div>
+            <div className="brandingPreview"><span className="fieldLabel">PRÉVIA</span><div className="brandingPreviewCard">{brandingDraft.logoDataUrl ? <img src={brandingDraft.logoDataUrl} alt="Logo"/> : <div className="brandIcon"><Scissors size={22}/></div>}<strong>{brandingDraft.name.trim()||'MileClips AI'}</strong></div></div>
+            {brandingMessage && <p className="chatNotice">{brandingMessage}</p>}
+            <button type="button" className="primaryButton saveBrandingButton" disabled={brandingBusy||!brandingDraft.name.trim()} onClick={saveBranding}>{brandingBusy?<Loader2 className="spin" size={15}/>:<CheckCircle2 size={15}/>} Salvar identidade</button>
+          </div>
+        </section> : activePage === 'library' ? <section className="libraryPage">
+          <div className="pageHeading"><span className="eyebrow">BIBLIOTECA LOCAL</span><h1>Meus cortes</h1><p>Projetos e vídeos salvos neste computador.</p></div>
+          <div className="libraryToolbar"><button type="button" className="paste" onClick={refreshSavedProjects}><FolderOpen size={15}/> Atualizar lista</button></div>
+          {savedProjects.length ? <div className="savedProjectGrid">{savedProjects.map(item=><article className="savedProjectCard" key={item.id}><div className="savedProjectIcon"><Video size={22}/></div><div className="savedProjectInfo"><strong>{item.name||'Projeto sem nome'}</strong><small>{item.clips} cortes · {item.final_ready?'Vídeo final disponível':'Em edição'}</small></div><button type="button" className="primaryButton" onClick={async()=>{setProjectToLoad(item.id);setActivePage('new');await reopenSavedProjectFor(item.id);}}>Abrir projeto</button></article>)}</div> : <div className="panel libraryEmpty"><FolderOpen size={28}/><h2>Nenhum corte salvo ainda</h2><p>Quando você gerar cortes, seus projetos aparecerão aqui.</p><button type="button" className="primaryButton" onClick={()=>setActivePage('new')}>Criar novo projeto</button></div>}
+        </section> : <div className="content">
           <section className="left">
             <div className="panel" style={{ marginBottom: 16 }}>
               <div className="panelTitle">
@@ -853,7 +918,7 @@ export default function App() {
               </div>
             </div>
           </section>
-        </div>
+        </div>} 
 
       {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
         <section className="captionModal" role="dialog" aria-modal="true" aria-labelledby="captionModalTitle">
