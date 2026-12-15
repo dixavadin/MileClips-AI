@@ -98,7 +98,33 @@ async function accountAction(action) {
 }
 
 function installIpc() {
-  handle('app:get-startup-status', async () => startupStatus);
+  handle('app:get-branding', async () => {
+    const configPath = path.join(app.getPath('userData'), 'branding.json');
+    try { return JSON.parse(await fs.readFile(configPath, 'utf8')); }
+    catch { return { name: 'MileClips AI', logoDataUrl: '' }; }
+  });
+  handle('app:save-branding', async (branding) => {
+    if (!branding || typeof branding.name !== 'string') throw new Error('Nome do aplicativo inválido.');
+    const name = branding.name.trim();
+    if (!name || name.length > 48 || /[\\x00-\\x1f]/.test(name)) throw new Error('Informe um nome de até 48 caracteres.');
+    let logoDataUrl = '';
+    if (branding.logoDataUrl) {
+      if (typeof branding.logoDataUrl !== 'string' || branding.logoDataUrl.length > 4 * 1024 * 1024) throw new Error('Imagem muito grande ou inválida.');
+      const match = branding.logoDataUrl.match(/^data:image\\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+      if (!match) throw new Error('A logo deve ser PNG ou JPG válido.');
+      const bytes = Buffer.from(match[2], 'base64');
+      if (!bytes.length || bytes.length > 3 * 1024 * 1024) throw new Error('A logo deve ter até 3 MB.');
+      const signatureOk = match[1] === 'png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : bytes[0] === 0xff && bytes[1] === 0xd8;
+      if (!signatureOk) throw new Error('O conteúdo da imagem não corresponde ao formato informado.');
+      logoDataUrl = branding.logoDataUrl;
+    }
+    const saved = { name, logoDataUrl };
+    await fs.writeFile(path.join(app.getPath('userData'), 'branding.json'), JSON.stringify(saved, null, 2), 'utf8');
+    app.setName(name);
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(name);
+    return saved;
+  });
+    handle('app:get-startup-status', async () => startupStatus);
   handle('clips:download', async (filename) => {
     if (typeof filename !== 'string' || !/^[a-f0-9]{12}_corte_[0-9]{2}\.mp4$/.test(filename)) {
       throw new Error('Nome de corte inválido.');
@@ -290,7 +316,7 @@ async function createWindow() {
     minWidth: 1050,
     minHeight: 700,
     backgroundColor: '#090d16',
-    title: 'MileClips AI',
+    title: app.getName(),
     show: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -345,7 +371,7 @@ if (!app.requestSingleInstanceLock()) {
   app.whenReady().then(async () => {
     const { createChatGPT } = await import('@siwc/local');
     chatgpt = createChatGPT({
-      appName: 'MileClips AI',
+      appName: app.getName(),
       appId: 'mileclips-ai',
       redirectPort: 0,
       sendHostId: true,
