@@ -147,11 +147,16 @@ if errorlevel 1 (
   exit /b 1
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: abrindo a interface do MileClips
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: compilando integração e iniciando interface
 echo [OK] Backend, FFmpeg e FFprobe prontos.
-echo [INFO] Abrindo MileClips AI...
-call npm run dev
+echo [INFO] Compilando a integração e iniciando MileClips...
+if exist "%ROOT%backend\frontend-startup.log" del /q "%ROOT%backend\frontend-startup.log" >nul 2>nul
+call npm run dev > "%ROOT%backend\frontend-startup.log" 2>&1
 set "APP_EXIT_CODE=%ERRORLEVEL%"
+if not "%APP_EXIT_CODE%"=="0" (
+  > "%TEMP%\mileclips-startup-status.txt" echo ERRO ao iniciar a interface. Consulte backend\frontend-startup.log
+  echo [ERRO] Falha ao iniciar a interface. Consulte backend\frontend-startup.log
+)
 call :cleanup_backend
 endlocal & exit /b %APP_EXIT_CODE%
 
