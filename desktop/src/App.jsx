@@ -57,6 +57,8 @@ export default function App() {
   const [creditsFile, setCreditsFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
+  const [projectEditsConfirmed, setProjectEditsConfirmed] = useState(false);
+  const [startupStatus, setStartupStatus] = useState({state:'checking', message:'Verificando atualização...'});
   const [captionTimelineByClip, setCaptionTimelineByClip] = useState({});
   const [showTransitionPicker, setShowTransitionPicker] = useState(false);
   const [finalStatus, setFinalStatus] = useState({ status: 'not_started' });
@@ -74,6 +76,12 @@ export default function App() {
   const [gptEvaluations, setGptEvaluations] = useState([]);
   const [gptMessage, setGptMessage] = useState('');
   const autoSelectionJob = useRef(null);
+
+  useEffect(() => {
+    const unsubscribe = window.mileclips?.onStartupStatus?.(setStartupStatus);
+    window.mileclips?.getStartupStatus?.().then(setStartupStatus).catch(()=>{});
+    return () => unsubscribe?.();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -281,7 +289,7 @@ export default function App() {
   };
 
   const renderFinalProject = async () => {
-    if (!job?.id) return;
+    if (!job?.id || !projectEditsConfirmed) return;
     setFinalBusy(true); setFinalStatus({ status: 'rendering', message: 'Preparando montagem final...' });
     try {
       for (const [kind, selectedFile] of [['intro', introFile], ['credits', creditsFile], ['audio', audioFile]]) {
@@ -386,6 +394,7 @@ export default function App() {
   const saveClipEdits = async () => {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name) return;
+    setProjectEditsConfirmed(false);
     setCaptionBusy(true); setCaptionStatus('Salvando edição e renderizando o corte...');
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
@@ -567,7 +576,7 @@ export default function App() {
             <h1>Transforme vídeos em cortes.</h1>
             <p>Encontre os melhores momentos e automatize a edição.</p>
           </div>
-          <div className="localBadge"><span className="dot" /> PROCESSAMENTO LOCAL</div>
+          <div className="headerStatuses"><div className="localBadge"><span className="dot" /> PROCESSAMENTO LOCAL</div><div className={"updateStatus update-"+startupStatus.state}><Loader2 size={13} className={startupStatus.state==="checking"?"spin":""}/>{startupStatus.message}</div></div>
         </header>
 
         <div className="content">
@@ -680,7 +689,7 @@ export default function App() {
           </section>
 
           <section className="right">
-            <div className="preview panel">
+            <div className={"preview panel "+(timelineExpanded?"previewWorkspaceExpanded":"")}>
               <div className="previewHead">
                 <div><span className="fieldLabel">PRÉVIA DO PROJETO</span><h2>Seu conteúdo, em formato vertical.</h2></div>
                 <MonitorPlay size={22} />
@@ -800,9 +809,12 @@ export default function App() {
                 {finalStatus.status === 'error' && <p className="error">{finalStatus.error}</p>}
                 {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15}/> {finalStatus.message || 'Exportando vídeo final...'}</p>}
                 {finalStatus.status === 'completed' && <div className="finalExportDone"><p>✓ Vídeo final exportado com sucesso.</p><button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16}/> Baixar vídeo final</button>{job?.clips?.length>0 && <button type="button" className="primaryButton" onClick={cleanupProject}>Limpar intermediários...</button>}{finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}</div>}
-                {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <button type="button" className="primaryButton" disabled={finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted) || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject}>
+                {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <>
+                  <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || finalBusy || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={()=>setProjectEditsConfirmed(true)}><CheckCircle2 size={16}/> {projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
+                  <button type="button" className="primaryButton" disabled={!projectEditsConfirmed || finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted) || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject}>
                   {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16}/> : <Video size={16}/>} GERAR VÍDEO FINAL
-                </button>}
+                  </button>
+                </>}
               </section>}
 
             </div>
