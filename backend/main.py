@@ -525,7 +525,7 @@ def process_job(job_id: str, request: ProcessRequest):
                    source_name=source.name, transcript_available=bool(transcript))
     except Exception as exc:
         job.update(status="error", error=str(exc), message="Falha na análise local")
-        cleanup_job_temp_files(job_id, job)
+        # Preserve all source and intermediate assets until final video export succeeds.
 
 
 def render_selected_job(job_id: str, candidate_ids: list[int]):
@@ -574,7 +574,7 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
     finally:
         # Mantém a origem após sucesso para permitir correção das legendas; erros liberam espaço.
         if job.get("status") != "completed":
-            cleanup_job_temp_files(job_id, job)
+            # Preserve all source and intermediate assets until final video export succeeds.
 
 @app.get("/health")
 def health():
