@@ -31,6 +31,10 @@ export default function App() {
   const [captionBusy, setCaptionBusy] = useState(false);
   const [captionStatus, setCaptionStatus] = useState('');
   const [previewVersion, setPreviewVersion] = useState(0);
+  const [clipStates, setClipStates] = useState({});
+  const [fadeIn, setFadeIn] = useState(0);
+  const [fadeOut, setFadeOut] = useState(0);
+  const [clipActionBusy, setClipActionBusy] = useState(false);
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -148,10 +152,45 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
+
+  const saveClipState = async (patch) => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name) return;
+    setClipActionBusy(true);
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar o corte.');
+      setClipStates((current) => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), ...patch } }));
+      setCaptionStatus(result.message || 'Alterações salvas.');
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao salvar.'); }
+    finally { setClipActionBusy(false); }
+  };
+
+  const saveClipEdits = async () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name) return;
+    setCaptionBusy(true); setCaptionStatus('Salvando edição e renderizando o corte...');
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut) } })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
+      setCaptionStatus(result.message || 'Corte atualizado.');
+      setPreviewUrl('');
+      setPreviewVersion((version) => version + 1);
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
+    finally { setCaptionBusy(false); }
+  };
 
   const saveCaptionCorrections = async () => {
     const clip = job?.clips?.[previewClipIndex];
@@ -467,25 +506,39 @@ export default function App() {
               {job?.error && <p className="error">{job.error}</p>}
               {downloadMessage && <p className="chatNotice">{downloadMessage}</p>}
               {job?.clips?.length > 0 && <div className="clipList">
-                {job.clips.map((clip, index) => <div className="clip" key={clip.name}>
-                  <button className="clipIcon previewClipButton" title="Reproduzir na prévia" onClick={() => setPreviewClipIndex(index)}><Play size={16} fill="currentColor" /></button>
-                  <div className="clipInfo"><b>Corte {String(index + 1).padStart(2, '0')}</b>
-                    <small>{clip.duration}s · {clip.start}s – {clip.end}s</small></div>
-                  <div className="score"><Zap size={13} />{clip.viral_score}</div>
-                  <button className="downloadClip" type="button" title="Baixar corte" disabled={downloadBusy === clip.name}
-                    onClick={() => downloadClip(clip)}>{downloadBusy === clip.name ? <Loader2 className="spin" size={16} /> : <Download size={16} />}</button>
-                </div>)}
+                {job.clips.filter((clip) => !clipStates[clip.name]?.deleted).map((clip) => {
+                  const index = job.clips.indexOf(clip);
+                  const approved = !!clipStates[clip.name]?.approved;
+                  return <div className="clip" key={clip.name} style={approved ? { border: '1px solid #36c98f', background: 'rgba(54,201,143,.12)' } : undefined}>
+                    <button className="clipIcon previewClipButton" title="Reproduzir na prévia" onClick={() => setPreviewClipIndex(index)}><Play size={16} fill="currentColor" /></button>
+                    <div className="clipInfo"><b>Corte {String(index + 1).padStart(2, '0')} {approved ? '✓ APROVADO' : ''}</b>
+                      <small>{clip.duration}s · {clip.start}s – {clip.end}s</small></div>
+                    <div className="score"><Zap size={13} />{clip.viral_score}</div>
+                    <button className="downloadClip" type="button" title="Baixar corte" disabled={downloadBusy === clip.name}
+                      onClick={() => downloadClip(clip)}>{downloadBusy === clip.name ? <Loader2 className="spin" size={16} /> : <Download size={16} />}</button>
+                  </div>;
+                })}
               </div>}
               {job?.clips?.length > 0 && <section className="captionEditor" style={{ marginTop: 18, padding: 16, border: '1px solid rgba(255,255,255,.12)', borderRadius: 12 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><Subtitles size={18} /><b>Corrigir legendas — Corte {previewClipIndex + 1}</b></div>
                 <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 12px' }}>Revise os textos abaixo. Os tempos e a sincronização serão preservados. Ao salvar, o vídeo será renderizado novamente com as correções.</p>
                 {captionStatus && <p className="chatNotice">{captionStatus}</p>}
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                  <label style={{ fontSize: 13 }}>Fade-in (s)<input type="number" min="0" max="10" step="0.1" value={fadeIn} onChange={(e) => setFadeIn(e.target.value)} style={{ display: 'block', width: 90, padding: 7, marginTop: 4 }} /></label>
+                  <label style={{ fontSize: 13 }}>Fade-out (s)<input type="number" min="0" max="10" step="0.1" value={fadeOut} onChange={(e) => setFadeOut(e.target.value)} style={{ display: 'block', width: 90, padding: 7, marginTop: 4 }} /></label>
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
+                  <button type="button" className="primaryButton" disabled={clipActionBusy || clipStates[job?.clips?.[previewClipIndex]?.name]?.approved} onClick={() => saveClipState({ approved: true })}>✓ Confirmar corte</button>
+                  <button type="button" className="primaryButton" disabled={clipActionBusy} onClick={() => saveClipState({ approved: false })}>Reabrir edição</button>
+                  <button type="button" className="primaryButton" disabled={clipActionBusy} onClick={() => { if (window.confirm('Ocultar este corte do projeto? O arquivo será preservado até a montagem final.')) saveClipState({ deleted: true }); }}>Excluir corte</button>
+                  <button type="button" className="primaryButton" disabled={captionBusy} onClick={saveClipEdits}>Aplicar edição de vídeo</button>
+                </div>
                 {captionDrafts.map((item, index) => <label key={index} style={{ display: 'block', marginBottom: 10 }}>
                   <small style={{ display: 'block', color: '#9ca3af', marginBottom: 4 }}>{Number(item.start).toFixed(1)}s – {Number(item.end).toFixed(1)}s</small>
                   <textarea value={item.text} rows={2} onChange={(event) => setCaptionDrafts((current) => current.map((caption, i) => i === index ? { ...caption, text: event.target.value } : caption))} style={{ width: '100%', resize: 'vertical', borderRadius: 8, padding: 9, background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,.16)' }} />
                 </label>)}
-                <button type="button" className="primaryButton" disabled={captionBusy || !captionDrafts.length} onClick={saveCaptionCorrections} style={{ marginTop: 8 }}>
-                  {captionBusy ? <Loader2 className="spin" size={16} /> : <Subtitles size={16} />} Salvar legendas e atualizar corte
+                <button type="button" className="primaryButton" disabled={captionBusy || !captionDrafts.length} onClick={saveClipEdits} style={{ marginTop: 8 }}>
+                  {captionBusy ? <Loader2 className="spin" size={16} /> : <Subtitles size={16} />} Salvar legendas e edição
                 </button>
               </section>
               }
