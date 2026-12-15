@@ -346,6 +346,7 @@ def make_caption_cues(transcript: list[dict], max_line_chars: int = 32) -> list[
             candidate = (line + " " + token).strip()
             if len(candidate) > max_line_chars and line:
                 if line_count == 2:
+                    group.append(line)
                     flush()
                     candidate = token
                 else:
