@@ -2,7 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('mileclips', {
   downloadClip: (filename) => ipcRenderer.invoke('mileclips:clips:download', filename),
-  getStartupStatus: () => Promise.resolve({ state: 'checking', message: 'Verificando atualização...' }),
+  getStartupStatus: () => ipcRenderer.invoke('mileclips:app:get-startup-status'),
   onStartupStatus: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, status) => callback(status);
