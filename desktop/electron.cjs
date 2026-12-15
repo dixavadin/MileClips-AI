@@ -346,6 +346,7 @@ async function createWindow() {
   mainWindow.once('ready-to-show', () => {
     mainWindow.show();
   });
+  mainWindow.on('closed', () => { mainWindow = null; });
   if (!app.isPackaged) await mainWindow.loadURL('http://127.0.0.1:5173');
   else await mainWindow.loadFile(path.join(__dirname, 'dist/index.html'));
 }
@@ -372,9 +373,35 @@ function checkRepositoryUpdates() {
   });
 }
 
-if (!app.requestSingleInstanceLock()) {
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+function writeStartupLog(message) {
+  try {
+    const logPath = path.join(app.getPath('userData'), 'startup-error.log');
+    require('node:fs').appendFileSync(logPath, new Date().toISOString() + ' ' + String(message) + '\\n', 'utf8');
+  } catch {}
+}
+if (!hasSingleInstanceLock) {
+  writeStartupLog('Outra instância do MileClips já possui o bloqueio de instância única. Solicitando foco da janela existente.');
   app.quit();
 } else {
+  app.on('second-instance', async () => {
+    try {
+      if (!mainWindow || mainWindow.isDestroyed()) await createWindow();
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) mainWindow.restore();
+        mainWindow.show();
+        mainWindow.focus();
+      }
+    } catch (error) {
+      writeStartupLog('Falha ao restaurar janela na segunda execução: ' + (error?.stack || error));
+    }
+  });
+  app.on('activate', async () => {
+    try {
+      if (!mainWindow || mainWindow.isDestroyed()) await createWindow();
+      else { mainWindow.show(); mainWindow.focus(); }
+    } catch (error) { writeStartupLog('Falha ao ativar janela: ' + (error?.stack || error)); }
+  });
   app.whenReady().then(async () => {
     const { createChatGPT } = await import('@siwc/local');
     chatgpt = createChatGPT({
@@ -403,7 +430,9 @@ if (!app.requestSingleInstanceLock()) {
     await checkRepositoryUpdates();
     await createWindow();
   }).catch((error) => {
-    console.error('MileClips AI startup error:', safeError(error));
+    const detail = safeError(error);
+    writeStartupLog('MileClips AI startup error: ' + JSON.stringify(detail) + '\\n' + (error?.stack || ''));
+    console.error('MileClips AI startup error:', detail);
     app.quit();
   });
 }
