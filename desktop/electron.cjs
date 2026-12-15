@@ -110,9 +110,13 @@ function installIpc() {
     let logoDataUrl = '';
     if (branding.logoDataUrl) {
       if (typeof branding.logoDataUrl !== 'string' || branding.logoDataUrl.length > 4 * 1024 * 1024) throw new Error('Imagem muito grande ou inválida.');
-      const match = branding.logoDataUrl.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
-      if (!match) throw new Error('A logo deve ser PNG ou JPG válido.');
-      const bytes = Buffer.from(match[2], 'base64');
+      const pngPrefix = 'data:image/png;base64,';
+      const jpegPrefix = 'data:image/jpeg;base64,';
+      const imagePrefix = branding.logoDataUrl.startsWith(pngPrefix) ? pngPrefix : (branding.logoDataUrl.startsWith(jpegPrefix) ? jpegPrefix : '');
+      if (!imagePrefix) throw new Error('A logo deve ser PNG ou JPG válido.');
+      const imageBase64 = branding.logoDataUrl.slice(imagePrefix.length);
+      if (!imageBase64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) throw new Error('Conteúdo da imagem inválido.');
+      const bytes = Buffer.from(imageBase64, 'base64');
       if (!bytes.length || bytes.length > 3 * 1024 * 1024) throw new Error('A logo deve ter até 3 MB.');
       const signatureOk = match[1] === 'png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : bytes[0] === 0xff && bytes[1] === 0xd8;
       if (!signatureOk) throw new Error('O conteúdo da imagem não corresponde ao formato informado.');
@@ -121,8 +125,10 @@ function installIpc() {
     const saved = { name, logoDataUrl };
     await fs.writeFile(path.join(app.getPath('userData'), 'branding.json'), JSON.stringify(saved, null, 2), 'utf8');
     if (logoDataUrl) {
-      const imageMatch = logoDataUrl.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
-      await fs.writeFile(path.join(app.getPath('userData'), 'branding-logo.' + (imageMatch[1] === 'png' ? 'png' : 'jpg')), Buffer.from(imageMatch[2], 'base64'));
+      const isPng = logoDataUrl.startsWith('data:image/png;base64,');
+      const imagePrefix = isPng ? 'data:image/png;base64,' : 'data:image/jpeg;base64,';
+      const imageBase64 = logoDataUrl.slice(imagePrefix.length);
+      await fs.writeFile(path.join(app.getPath('userData'), 'branding-logo.' + (isPng ? 'png' : 'jpg')), Buffer.from(imageBase64, 'base64'));
     }
     app.setName(name);
     if (mainWindow && !mainWindow.isDestroyed()) {
