@@ -385,7 +385,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 
 def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
-                transcript: list, music: Optional[Path], blur_background: bool):
+                transcript: list, music: Optional[Path], blur_background: bool,
+                edit_settings: Optional[dict] = None):
     start, end = clip["start"], clip["end"]
     width, height = info["width"], info["height"]
     # Never crop the original image. Optional blurred fill uses a duplicate behind it.
@@ -418,6 +419,20 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         command += ["-stream_loop", "-1", "-i", str(music)]
     command += ["-t", str(clip_duration),
                 "-filter_complex", video_graph + "[v];"]
+    edit_settings = edit_settings or {}
+    fade_in = max(0.0, min(10.0, float(edit_settings.get("fade_in", 0) or 0)))
+    fade_out = max(0.0, min(10.0, float(edit_settings.get("fade_out", 0) or 0)))
+    if fade_in or fade_out:
+        fade_filters = []
+        if fade_in:
+            fade_filters.append(f"fade=t=in:st=0:d={min(fade_in, clip_duration):.3f}")
+        if fade_out:
+            fade_filters.append(
+                f"fade=t=out:st={max(0.0, clip_duration - fade_out):.3f}:d={min(fade_out, clip_duration):.3f}"
+            )
+        command[command.index("-filter_complex") + 1] = (
+            command[command.index("-filter_complex") + 1].replace("[v];", ",".join(fade_filters) + "[v];")
+        )
     if music and music.exists() and info.get("has_audio"):
         command[-1] += (
             f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
@@ -764,7 +779,10 @@ def get_output_captions(filename: str):
     if not metadata_path.is_file():
         raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
-    return {"subtitles": data.get("subtitles", [])}
+    return {"subtitles": data.get("subtitles", []),
+            "approved": bool(data.get("approved", False)),
+            "deleted": bool(data.get("deleted", False)),
+            "edit_settings": data.get("edit_settings", {})}
 
 
 @app.put("/outputs/{filename}/captions")
@@ -774,6 +792,23 @@ def update_output_captions(filename: str, payload: dict):
     if not metadata_path.is_file():
         raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if "approved" in payload:
+        data["approved"] = bool(payload["approved"])
+    if "deleted" in payload:
+        data["deleted"] = bool(payload["deleted"])
+    if "edit_settings" in payload:
+        settings = payload["edit_settings"]
+        if not isinstance(settings, dict):
+            raise HTTPException(400, "Configurações de edição inválidas.")
+        fade_in = float(settings.get("fade_in", 0) or 0)
+        fade_out = float(settings.get("fade_out", 0) or 0)
+        if not 0 <= fade_in <= 10 or not 0 <= fade_out <= 10:
+            raise HTTPException(400, "Fade deve estar entre 0 e 10 segundos.")
+        data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out}
+    if "subtitles" not in payload:
+        metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
+                "deleted": data.get("deleted", False)}
     source = Path(data.get("source", "")).resolve()
     if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
         raise HTTPException(410, "O vídeo original já foi removido. Gere novamente o corte para corrigir as legendas.")
@@ -796,7 +831,8 @@ def update_output_captions(filename: str, payload: dict):
     music = Path(data["music"]) if data.get("music") and Path(data["music"]).is_file() else None
     temp_output = output.with_name(output.stem + "_corrigido.mp4")
     render_clip(source, data["clip"], temp_output, data["info"], True,
-                temp_transcript, music, bool(data.get("face_tracking", True)))
+                temp_transcript, music, bool(data.get("face_tracking", True)),
+                edit_settings=data.get("edit_settings", {}))
     temp_output.replace(output)
     metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return {"message": "Legendas corrigidas e vídeo atualizado.", "name": filename}
