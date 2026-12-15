@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MileClips</title>
+  <hta:application id="mileclipsSplash" applicationname="MileClips" border="thin"
+    caption="no" showintaskbar="yes" singleinstance="yes" sysmenu="no"
+    windowstate="normal" scroll="no" />
+  <meta http-equiv="X-UA-Compatible" content="IE=11" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
+    body {
+      display: flex; align-items: center; justify-content: center;
+      background: radial-gradient(ellipse at 18% 12%, #401020 0, transparent 42%),
+                  radial-gradient(ellipse at 85% 90%, #071f49 0, transparent 48%), #080d1b;
+      color: #fff; font-family: "Segoe UI", Arial, sans-serif;
+    }
+    .wrap { width: 100%; padding: 42px 35px; text-align: center; }
+    h1 { font-size: 42px; letter-spacing: -1.8px; margin: 0; font-weight: 800; }
+    .status { font-size: 16px; margin: 58px 0 18px; color: #f2f4fa; }
+    .track { height: 7px; border-radius: 8px; background: #30374d; overflow: hidden; }
+    .bar { height: 100%; width: 32%; border-radius: 8px; background: linear-gradient(90deg,#f21f3b,#ff6573); }
+  </style>
+  <script language="JScript">
+    var shell, launcherPid, timerId, position = 0, direction = 1;
+    function startMileClips() {
+      window.resizeTo(560, 330);
+      window.moveTo((screen.availWidth - 560) / 2, (screen.availHeight - 330) / 2);
+      shell = new ActiveXObject("WScript.Shell");
+      var fso = new ActiveXObject("Scripting.FileSystemObject");
+      var root = fso.GetParentFolderName(location.pathname.replace(/^\/+/, "").replace(/\//g, "\\"));
+      var launcher = fso.BuildPath(root, "iniciar_mileclips.bat");
+      shell.CurrentDirectory = root;
+      launcherPid = shell.Run('cmd.exe /c ""' + launcher + '""', 0, false);
+      timerId = window.setInterval(checkStartup, 250);
+      animate();
+    }
+    function animate() {
+      position += 8 * direction;
+      if (position >= 280) direction = -1;
+      if (position <= 0) direction = 1;
+      document.getElementById("bar").style.marginLeft = position + "px";
+      window.setTimeout(animate, 35);
+    }
+    function checkStartup() {
+      try {
+        if (shell.AppActivate("MileClips - Carregando")) {
+          window.clearInterval(timerId);
+          window.close();
+          return;
+        }
+        var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
+        var processes = new Enumerator(wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE ProcessId=" + launcherPid));
+        if (processes.atEnd()) {
+          document.getElementById("status").innerText = "Falha ao iniciar. Verifique os logs na pasta backend.";
+          window.clearInterval(timerId);
+        }
+      } catch (e) {}
+    }
+    window.onload = startMileClips;
+  </script>
+</head>
+<body>
+  <div class="wrap">
+    <h1>MileClips</h1>
+    <div class="status" id="status">Preparando o aplicativo...</div>
+    <div class="track"><div class="bar" id="bar"></div></div>
+  </div>
+</body>
+</html>
