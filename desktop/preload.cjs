@@ -3,6 +3,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('mileclips', {
   downloadClip: (filename) => ipcRenderer.invoke('mileclips:clips:download', filename),
   getStartupStatus: () => ipcRenderer.invoke('mileclips:app:get-startup-status'),
+  getBranding: () => ipcRenderer.invoke('mileclips:app:get-branding'),
+  saveBranding: (branding) => ipcRenderer.invoke('mileclips:app:save-branding', branding),
   onStartupStatus: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, status) => callback(status);
