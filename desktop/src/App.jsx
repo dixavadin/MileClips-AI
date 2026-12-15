@@ -744,7 +744,9 @@ export default function App() {
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title={timelineTrackLocked?'Desbloquear faixa':'Bloquear faixa'} onClick={()=>setTimelineTrackLocked(v=>!v)}>{timelineTrackLocked?<Lock size={12}/>:<Lock size={12}/>}</button><button type="button" title={timelineTrackVisible?'Ocultar faixa':'Mostrar faixa'} onClick={()=>setTimelineTrackVisible(v=>!v)}>{timelineTrackVisible?<Eye size={12}/>:<EyeOff size={12}/>}</button><button type="button" title={timelineAudioEnabled?'Silenciar faixa':'Ativar áudio'} onClick={()=>setTimelineAudioEnabled(v=>!v)}>{timelineAudioEnabled?<Volume2 size={12}/>:<VolumeX size={12}/>}</button></div><b>VÍDEO</b></div>
                       <div className={'trackLane videoLane '+(!timelineTrackVisible?'trackHidden':'')} style={{minWidth:(100*timelineZoom/100)+'%'}}>
+                        {introFile && <span className="videoAssetBlock introBlock" title={introFile.name}><Clapperboard size={11}/> INTRO</span>}
                         {segments.map(item=><button type="button" key={item.clip.name} disabled={timelineTrackLocked} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onClick={()=>{setPreviewClipIndex(item.index);setPlayheadTime(0);}} title={'Selecionar corte '+(item.index+1)}><span className="filmstripFrames"><i/><i/><i/><i/><i/><i/></span><span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>)}
+                        {creditsFile && <span className="videoAssetBlock creditsBlock" title={creditsFile.name}><Clapperboard size={11}/> CRÉDITOS</span>}
                         <div className="timelinePlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
