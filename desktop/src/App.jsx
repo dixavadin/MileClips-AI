@@ -863,6 +863,9 @@ export default function App() {
                     </div>
                   </div>
                   <div className="timelineHint">Use a barra de ferramentas para selecionar, cortar visualmente, ajustar zoom e controlar as faixas. Os blocos verdes são as legendas.</div>
+                  {job?.clips?.length > 0 && finalStatus.status !== 'completed' && <div className="timelineFooterActions">
+                    <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || confirmingEdits || finalBusy || !job.clips.some(clip=>!clipStates[clip.name]?.deleted)} onClick={confirmProjectEdits}><CheckCircle2 size={16}/> {confirmingEdits?'CONFIRMANDO...':projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
+                  </div>}
                 </section>;
               })()}
             </div>
@@ -898,7 +901,6 @@ export default function App() {
                 {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15}/> {finalStatus.message || 'Exportando vídeo final...'}</p>}
                 {finalStatus.status === 'completed' && <div className="finalExportDone"><p>✓ Vídeo final exportado com sucesso.</p><button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16}/> Baixar vídeo final</button>{job?.clips?.length>0 && <button type="button" className="primaryButton" onClick={cleanupProject}>Limpar intermediários...</button>}{finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}</div>}
                 {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <>
-                  <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || confirmingEdits || finalBusy || !job.clips.some(clip=>!clipStates[clip.name]?.deleted)} onClick={confirmProjectEdits}><CheckCircle2 size={16}/> {confirmingEdits?'CONFIRMANDO...':projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
                   <button type="button" className="primaryButton" disabled={!projectEditsConfirmed || finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted) || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject}>
                   {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16}/> : <Video size={16}/>} GERAR VÍDEO FINAL
                   </button>
