@@ -32,3 +32,19 @@ jobs:
         run: python -m py_compile backend/main.py
       - name: Build official ChatGPT local SDK and desktop UI
         run: npm run build
+      - name: Build Windows Full Setup executable
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $compiler = '${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $compiler)) { throw 'Inno Setup compiler not found.' }
+          & $compiler installer\MileClipsAI.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
+      - name: Upload Full Setup
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MileClipsAI-Full-Setup
+          path: installer/dist/MileClipsAI-Full-Setup.exe
+          if-no-files-found: error
