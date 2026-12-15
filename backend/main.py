@@ -619,6 +619,8 @@ def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
             raise HTTPException(400, "Os timestamps precisam ser numéricos.")
         if start < 0 or end <= start or end > duration + 0.5 or end - start < 5:
             raise HTTPException(400, "Intervalo de corte inválido ou curto demais para preservar o contexto.")
+        if end - start > 90:
+            raise HTTPException(400, "Cada corte deve ter no máximo 90 segundos. A seleção precisa ser refeita.")
         text = " ".join(item["text"] for item in transcript if item["start"] < end and item["end"] > start)
         validated.append({"id": index, "start": round(float(start), 2), "end": round(float(end), 2),
                           "duration": round(float(end - start), 2), "text": text[:1800],
