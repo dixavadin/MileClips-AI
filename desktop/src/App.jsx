@@ -750,7 +750,6 @@ export default function App() {
                   <div className="timelineHint">Use a barra de ferramentas para selecionar, cortar visualmente, ajustar zoom e controlar as faixas. Os blocos verdes são as legendas.</div>
                 </section>;
               })()}
-              </div>}
             </div>
 
             <div className="panel progressPanel">
