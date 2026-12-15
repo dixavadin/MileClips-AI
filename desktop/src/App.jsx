@@ -842,9 +842,16 @@ export default function App() {
               </div>
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
-                  previewUrl ? <video ref={previewVideoRef} className="previewVideo" key={job.clips[previewClipIndex]?.name}
-                    src={previewUrl} controls playsInline preload="metadata" onTimeUpdate={(event) => setPlayheadTime(event.currentTarget.currentTime)} onPlay={() => setVideoPlaying(true)} onPause={() => setVideoPlaying(false)} onLoadedMetadata={(event) => setPlayheadTime(event.currentTarget.currentTime)} />
-                    : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
+                  previewUrl ? <>
+                    <video ref={previewVideoRef} className="previewVideo" key={job.clips[previewClipIndex]?.name}
+                      src={previewUrl} controls playsInline preload="metadata"
+                      onTimeUpdate={(event) => setPlayheadTime(event.currentTarget.currentTime)}
+                      onPlay={() => setVideoPlaying(true)} onPause={() => setVideoPlaying(false)}
+                      onLoadedMetadata={(event) => setPlayheadTime(event.currentTarget.currentTime)} />
+                    {captions && timelineTrackVisible && (captionTimelineByClip[job.clips[previewClipIndex]?.name] || []).filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
+                      <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index}>{item.text}</div>
+                    )}
+                  </> : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
                 ) : (
                   <div className="phoneScreen">
                     <div className="playCircle"><Play fill="currentColor" /></div>
