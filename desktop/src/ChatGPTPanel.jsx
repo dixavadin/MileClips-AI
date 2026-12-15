@@ -54,7 +54,7 @@ export default function ChatGPTPanel({ onAvailabilityChange }) {
     <div className="panel chatgptPanel">
       <div className="chatgptHeading">
         <div className="chatgptMark"><BrainCircuit size={20} /></div>
-        <div><h2>Inteligência ChatGPT</h2><p>Conexão individual, armazenada neste Windows.</p></div>
+        <div><h2>Inteligência IA</h2><p>Conexão individual, armazenada neste Windows.</p></div>
         <span className={'connectionPill ' + (connected ? 'connected' : '')}>
           {connected ? 'CONECTADO' : session.status === 'connecting' ? 'CONECTANDO' : 'DESCONECTADO'}
         </span>
