@@ -29,7 +29,7 @@ if errorlevel 1 (
   exit /b 1
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando componente de autenticação
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando componente de autenticacao
 if not exist "vendor\sign-in-with-chatgpt-devkit\packages\local\package.json" (
   echo [INFO] Preparando submodulo oficial...
   git submodule update --init --recursive
@@ -81,7 +81,7 @@ if errorlevel 1 (
   )
 )
 
-> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando dependências do aplicativo
+> "%TEMP%\mileclips-startup-status.txt" echo Preparando: verificando dependencias do aplicativo
 if not exist "node_modules" (
   echo [INFO] Instalando dependencias do aplicativo...
   call npm install
