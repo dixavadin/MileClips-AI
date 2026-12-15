@@ -245,6 +245,7 @@ function createSplashWindow() {
     center: true,
     alwaysOnTop: true,
     backgroundColor: '#080d1b',
+    title: 'MileClips - Carregando',
     show: true,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   });
