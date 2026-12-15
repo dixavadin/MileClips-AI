@@ -749,24 +749,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="timelineTrackRow assetTrackRow">
-                      <div className="trackLabel"><div className="trackIcons"><Clapperboard size={12}/></div><b>INTRO</b></div>
-                      <label className={'timelineAssetLane '+(introFile?'hasAsset':'')}><input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/><Plus size={14}/><span>{introFile ? introFile.name : 'Adicionar vídeo de intro'}</span></label>
-                    </div>
-                    <div className="timelineTrackRow assetTrackRow">
-                      <div className="trackLabel"><div className="trackIcons"><Clapperboard size={12}/></div><b>CRÉDITOS</b></div>
-                      <label className={'timelineAssetLane creditsAsset '+(creditsFile?'hasAsset':'')}><input type="file" accept="video/mp4,video/quicktime,video/x-matroska,video/webm" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/><Plus size={14}/><span>{creditsFile ? creditsFile.name : 'Adicionar vídeo de créditos / encerramento'}</span></label>
-                    </div>
-                    <div className="timelineTrackRow assetTrackRow">
-                      <div className="trackLabel"><div className="trackIcons"><SplitIcon size={12}/></div><b>TRANSIÇÕES</b></div>
-                      <div className="transitionTrackLane">
-                        <select value={selectedTransition} onChange={e=>setSelectedTransition(e.target.value)} aria-label="Transição entre todos os cortes">
-                          {transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}
-                          {!transitionOptions.length && <option value="cut">Corte seco</option>}
-                        </select>
-                        <div className="transitionMarkers">{segments.slice(0,-1).map((item,index)=><span key={item.clip.name} style={{left:(((item.offset+item.duration)/totalDuration)*100)+'%'}} title={'Transição após o corte '+(index+1)}>◆</span>)}</div>
-                      </div>
-                    </div>
+                    {showTransitionPicker && <div className="transitionPicker"><span>Transição entre cenas</span><select value={selectedTransition} onChange={e=>setSelectedTransition(e.target.value)}>{transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}{!transitionOptions.length && <option value="cut">Corte seco</option>}</select></div>}
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
