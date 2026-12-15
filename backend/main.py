@@ -771,7 +771,7 @@ def project_metadata(job_id: str):
     clips = []
     for metadata_path in files:
         data = json.loads(metadata_path.read_text(encoding="utf-8"))
-        video_path = metadata_path.with_suffix(".mp4")
+        video_path = metadata_path.with_name(metadata_path.name.replace(".captions.json", ".mp4"))
         if video_path.is_file():
             clips.append((video_path, data))
     return clips
@@ -815,7 +815,7 @@ def get_project(job_id: str):
     files = sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
     clips = []
     for metadata_path in files:
-        video_path = metadata_path.with_suffix(".mp4")
+        video_path = metadata_path.with_name(metadata_path.name.replace(".captions.json", ".mp4"))
         if not video_path.is_file():
             continue
         data = json.loads(metadata_path.read_text(encoding="utf-8"))
