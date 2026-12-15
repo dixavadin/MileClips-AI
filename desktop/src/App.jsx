@@ -750,27 +750,6 @@ export default function App() {
                   <div className="timelineHint">Use a barra de ferramentas para selecionar, cortar visualmente, ajustar zoom e controlar as faixas. Os blocos verdes são as legendas.</div>
                 </section>;
               })()}
-              {job?.clips?.length > 0 && <div className="previewEdit">
-                <div className="previewEditHeader"><div><span className="fieldLabel">EDIÇÃO DO CORTE {previewClipIndex + 1}</span><p>Faça ajustes sem sair da prévia do vídeo.</p></div><span className={clipStates[job?.clips?.[previewClipIndex]?.name]?.approved ? 'approvalPill approved' : 'approvalPill'}>{clipStates[job?.clips?.[previewClipIndex]?.name]?.approved ? '✓ Aprovado' : 'Em edição'}</span></div>
-                <div className="editControlGrid">
-                  <label>Remover início <span>(seg.)</span><input type="number" min="0" step="0.1" value={trimStart} onChange={(e) => setTrimStart(e.target.value)} /></label>
-                  <label>Remover final <span>(seg.)</span><input type="number" min="0" step="0.1" value={trimEnd} onChange={(e) => setTrimEnd(e.target.value)} /></label>
-                  <label>Fade-in <span>(seg.)</span><input type="number" min="0" max="10" step="0.1" value={fadeIn} onChange={(e) => setFadeIn(e.target.value)} /></label>
-                  <label>Fade-out <span>(seg.)</span><input type="number" min="0" max="10" step="0.1" value={fadeOut} onChange={(e) => setFadeOut(e.target.value)} /></label>
-                </div>
-                <div className="editActionRow">
-                  <button type="button" className="editPrimary" disabled={captionBusy} onClick={saveClipEdits}>{captionBusy ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} Aplicar edição</button>
-                  <button type="button" className="editSecondary" onClick={() => setCopiedEditSettings({ fade_in:Number(fadeIn), fade_out:Number(fadeOut), trim_start:Number(trimStart), trim_end:Number(trimEnd) })}>Copiar ajustes</button>
-                  <button type="button" className="editSecondary" disabled={!copiedEditSettings} onClick={() => { setFadeIn(copiedEditSettings.fade_in); setFadeOut(copiedEditSettings.fade_out); setTrimStart(copiedEditSettings.trim_start); setTrimEnd(copiedEditSettings.trim_end); }}>Colar</button>
-                </div>
-                <div className="editActionRow">
-                  <button type="button" className="editSecondary" disabled={clipActionBusy || clipStates[job?.clips?.[previewClipIndex]?.name]?.approved} onClick={() => saveClipState({ approved: true })}><CheckCircle2 size={15}/> Confirmar corte</button>
-                  <button type="button" className="editSecondary" disabled={clipActionBusy} onClick={() => saveClipState({ approved: false })}>Reabrir</button>
-                  <button type="button" className="editDanger" disabled={clipActionBusy} onClick={() => { if (window.confirm('Ocultar este corte do projeto? O arquivo será preservado até a montagem final.')) saveClipState({ deleted: true }); }}>Excluir corte</button>
-                </div>
-                <div className="captionLaunchRow"><div><b>Legendas</b><small>{captionDrafts.length} trechos sincronizados</small></div><button type="button" className="editSecondary" disabled={!captionDrafts.length} onClick={() => { setCaptionIndex(0); setCaptionModalOpen(true); }}><Subtitles size={15}/> Editar legendas</button></div>
-                <div className="aiEditInline"><div><b><Sparkles size={15}/> Edição inteligente</b><small>Descreva o ajuste e deixe o ChatGPT preparar a edição. O processamento continua local.</small></div><textarea value={aiEditInstruction} onChange={(e) => setAiEditInstruction(e.target.value)} rows={2} maxLength={1200} placeholder="Ex.: remova 2 segundos do início e aplique fade-in de 1 segundo..." /><button type="button" className="editSecondary" disabled={aiEditBusy || !aiEditInstruction.trim() || !gptAccess.available} onClick={requestAiClipEdit}>{aiEditBusy ? <Loader2 className="spin" size={15}/> : <Sparkles size={15}/>} Interpretar com IA</button></div>
-                {captionStatus && <p className="chatNotice">{captionStatus}</p>}
               </div>}
             </div>
 
