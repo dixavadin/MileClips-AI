@@ -164,7 +164,7 @@
 .trackIcons button:hover,.trackIcons button.trackIconOn{color:#d5c8ff}
 .trackLane{border:0;border-radius:2px;background:#171b22;box-shadow:inset 0 0 0 1px #ffffff0b}
 .videoLane{height:57px;overflow:hidden}
-.videoClipBlock{inset:0!important;border:1px solid #087f7c;border-radius:3px;background:#075b5c;overflow:hidden;min-width:3px}
+.videoClipBlock{top:0!important;bottom:0!important;border:1px solid #087f7c;border-radius:3px;background:#075b5c;overflow:hidden;min-width:3px}
 .videoClipBlock.active{border-color:#1ab9ae;background:#087a78;box-shadow:inset 0 0 0 1px #57d9cc55}
 .videoClipBlock:not(.active){opacity:.88;filter:none}
 .filmstripFrames{position:absolute;inset:17px 2px 3px;display:flex;gap:2px;overflow:hidden;pointer-events:none}
