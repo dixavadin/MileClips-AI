@@ -22,7 +22,7 @@
     .bar { height: 100%; width: 32%; border-radius: 8px; background: linear-gradient(90deg,#f21f3b,#ff6573); }
   </style>
   <script language="JScript">
-    var shell, launcherPid, timerId, position = 0, direction = 1;
+    var shell, timerId, position = 0, direction = 1, elapsed = 0;
     function startMileClips() {
       window.resizeTo(560, 330);
       window.moveTo((screen.availWidth - 560) / 2, (screen.availHeight - 330) / 2);
@@ -31,7 +31,7 @@
       var root = fso.GetParentFolderName(location.pathname.replace(/^\/+/, "").replace(/\//g, "\\"));
       var launcher = fso.BuildPath(root, "iniciar_mileclips.bat");
       shell.CurrentDirectory = root;
-      launcherPid = shell.Run('cmd.exe /c ""' + launcher + '""', 0, false);
+      shell.Run('cmd.exe /c ""' + launcher + '""', 0, false);
       timerId = window.setInterval(checkStartup, 250);
       animate();
     }
@@ -43,17 +43,17 @@
       window.setTimeout(animate, 35);
     }
     function checkStartup() {
+      elapsed += 250;
+      if (elapsed >= 180000) {
+        document.getElementById("status").innerText = "A inicialização está demorando. Verifique os logs na pasta backend.";
+        window.clearInterval(timerId);
+        return;
+      }
       try {
         if (shell.AppActivate("MileClips - Carregando")) {
           window.clearInterval(timerId);
           window.close();
           return;
-        }
-        var wmi = GetObject("winmgmts:\\\\.\\root\\cimv2");
-        var processes = new Enumerator(wmi.ExecQuery("SELECT ProcessId FROM Win32_Process WHERE ProcessId=" + launcherPid));
-        if (processes.atEnd()) {
-          document.getElementById("status").innerText = "Falha ao iniciar. Verifique os logs na pasta backend.";
-          window.clearInterval(timerId);
         }
       } catch (e) {}
     }
