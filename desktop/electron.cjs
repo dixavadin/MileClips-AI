@@ -170,7 +170,7 @@ function installIpc() {
       'Identifique unidades de assunto completas, não frases soltas. Cada unidade deve conter contexto inicial, desenvolvimento e conclusão.',
       'Comece na primeira fala necessária para entender o assunto e termine somente quando a ideia for concluída ou houver mudança clara de tema.',
       'Inclua perguntas e respostas relacionadas. Não corte histórias, explicações ou argumentos no meio.',
-      'Não imponha duração fixa. Assuntos longos podem atravessar vários minutos e limites de blocos.',
+      'Cada corte deve ter no máximo 90 segundos. Se um assunto durar mais, divida-o em partes menores somente em transições naturais, como conclusão de uma resposta, encerramento de uma história ou subtema que faça sentido sozinho. Nunca corte no meio de uma frase, explicação ou raciocínio. Cada parte precisa manter contexto, desenvolvimento e fechamento próprios.',
       'Use timestamps da transcrição. Não invente falas nem timestamps.',
       'Responda apenas JSON: {"topics":[{"start":12.3,"end":145.8,"title":"Assunto","summary":"Resumo do assunto completo","score":90}]}.'
     ].join(' ');
@@ -212,8 +212,8 @@ function installIpc() {
         'Você é editor-chefe. Estes são tópicos detectados em partes sobrepostas da mesma transcrição completa.',
         'Alguns itens podem ser duplicados ou representar continuação do MESMO assunto em blocos adjacentes. Una-os quando forem claramente continuidade temática, ampliando start/end para cobrir a conversa inteira.',
         'Não una assuntos diferentes. Preserve contexto, desenvolvimento e conclusão. Se um tópico estiver incompleto, prefira incorporar a continuação adjacente do mesmo tema.',
-        'Escolha os ' + requested + ' melhores assuntos completos, sem sobreposição. A qualidade e integridade são mais importantes que duração curta.',
-        'Use apenas timestamps existentes nos candidatos, podendo combinar os limites de itens relacionados. Não ultrapasse video_end.',
+        'Escolha os ' + requested + ' melhores cortes completos, sem sobreposição e com duração máxima obrigatória de 90 segundos cada. Se um assunto for mais longo, selecione um subtema autossuficiente ou divida em partes narrativamente completas, sem interromper fala, história ou raciocínio.',
+        'Use apenas timestamps existentes nos candidatos, podendo combinar os limites de itens relacionados. Não ultrapasse video_end. Garanta que end - start seja sempre menor ou igual a 90 segundos.',
         'Se houver menos assuntos realmente completos, retorne menos; não fragmente temas para preencher a quantidade.',
         'Responda apenas JSON: {"clips":[{"start":12.3,"end":145.8,"score":95,"title":"Assunto","reason":"Por que está completo"}]}.'
       ].join(' ')
@@ -225,6 +225,7 @@ function installIpc() {
     const clips = finalResult.clips.map((clip) => {
       const start = Number(clip.start), end = Number(clip.end);
       if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end > maxTime + 1) throw new Error('O ChatGPT retornou timestamps fora da transcrição.');
+      if (end - start > 90) throw new Error('O ChatGPT retornou um corte com mais de 90 segundos. A seleção foi interrompida para evitar cortes longos.');
       return { start, end, score: Math.max(0, Math.min(100, Number(clip.score) || 0)), title: String(clip.title || '').slice(0, 120), reason: String(clip.reason || '').slice(0, 500) };
     });
     clips.sort((a, b) => a.start - b.start);
