@@ -5,6 +5,7 @@
   <hta:application id="mileclipsSplash" applicationname="MileClips" border="thin"
     caption="no" showintaskbar="yes" singleinstance="yes" sysmenu="no"
     windowstate="normal" scroll="no" />
+  <meta charset="utf-8" />
   <meta http-equiv="X-UA-Compatible" content="IE=11" />
   <style>
     * { box-sizing: border-box; }
@@ -51,10 +52,14 @@
       }
       try {
         if (fso.FileExists(statusFile)) {
-          var reader = fso.OpenTextFile(statusFile, 1);
-          var stage = reader.ReadAll();
+          var reader = new ActiveXObject("ADODB.Stream");
+          reader.Type = 2;
+          reader.Charset = "utf-8";
+          reader.Open();
+          reader.LoadFromFile(statusFile);
+          var stage = reader.ReadText();
           reader.Close();
-          if (stage) document.getElementById("status").innerText = stage;
+          if (stage) document.getElementById("status").innerText = stage.replace(/[\\r\\n]+$/, "");
         }
         if (shell.AppActivate("MileClips - Carregando")) {
           window.clearInterval(timerId);
