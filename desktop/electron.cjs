@@ -118,7 +118,8 @@ function installIpc() {
       if (!imageBase64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(imageBase64)) throw new Error('Conteúdo da imagem inválido.');
       const bytes = Buffer.from(imageBase64, 'base64');
       if (!bytes.length || bytes.length > 3 * 1024 * 1024) throw new Error('A logo deve ter até 3 MB.');
-      const signatureOk = match[1] === 'png' ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : bytes[0] === 0xff && bytes[1] === 0xd8;
+      const isPng = imagePrefix === pngPrefix;
+      const signatureOk = isPng ? bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])) : bytes[0] === 0xff && bytes[1] === 0xd8;
       if (!signatureOk) throw new Error('O conteúdo da imagem não corresponde ao formato informado.');
       logoDataUrl = branding.logoDataUrl;
     }
