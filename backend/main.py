@@ -785,7 +785,7 @@ def list_projects():
         if match:
             project_ids.add(match.group(1))
     for item in OUTPUT.glob("*_final.json"):
-        match = re.match(r"([a-f0-9]{12})_final\\.json$", item.name)
+        match = re.match(r"([a-f0-9]{12})_final\.json$", item.name)
         if match:
             project_ids.add(match.group(1))
     projects = []
