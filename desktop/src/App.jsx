@@ -22,7 +22,7 @@ export default function App() {
   const [previewClipIndex, setPreviewClipIndex] = useState(0);
   const [previewCandidateId, setPreviewCandidateId] = useState(null);
   const [candidatePreviewError, setCandidatePreviewError] = useState('');
-  const [gptAccess, setGptAccess] = useState({ available: false, reason: 'Verificando permissões da conta ChatGPT...' });
+  const [gptAccess, setGptAccess] = useState({ available: false, reason: 'Verificando disponibilidade da Inteligência IA...' });
   const [previewUrl, setPreviewUrl] = useState('');
   const [previewError, setPreviewError] = useState('');
   const [downloadBusy, setDownloadBusy] = useState('');
@@ -414,7 +414,7 @@ export default function App() {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name || !aiEditInstruction.trim()) return;
     if (!gptAccess.available || !window.mileclips?.chatgpt?.editClip) {
-      setCaptionStatus('Conecte uma conta ChatGPT com permissão de uso e atualize o aplicativo.');
+      setCaptionStatus('Conecte sua conta ChatGPT no painel Inteligência IA e atualize o aplicativo.');
       return;
     }
     setAiEditBusy(true); setCaptionStatus('O ChatGPT está interpretando seu pedido...');
@@ -778,7 +778,7 @@ export default function App() {
             <div className="panel">
               <div className="panelTitle">
                 <span className="step">02</span>
-                <div><h2>Configurar cortes</h2><p>Defina quantos assuntos completos a IA deve encontrar. A duração será decidida pelo ChatGPT.</p></div>
+                <div><h2>Configurar cortes</h2><p>Defina quantos assuntos completos a IA deve encontrar. A duração será decidida pela Inteligência IA.</p></div>
               </div>
               <div className="twoFields">
                 <label><span className="fieldLabel">QUANTIDADE DE CORTES</span>
@@ -928,10 +928,10 @@ export default function App() {
               </>}
               {job?.status === 'review_required' && (
                 <div className="reviewBox">
-                  <div className="reviewHeader"><b>Seleção automática pelo ChatGPT</b></div>
-                  <p className="reviewIntro">O ChatGPT vai avaliar as transcrições, identificar os melhores ganchos e momentos, evitar trechos repetidos e iniciar a renderização sem precisar escolher manualmente.</p>
+                  <div className="reviewHeader"><b>Seleção automática pela Inteligência IA</b></div>
+                  <p className="reviewIntro">A Inteligência IA vai avaliar as transcrições, identificar os melhores ganchos e momentos, evitar trechos repetidos e iniciar a renderização sem precisar escolher manualmente.</p>
                   {gptBusy && <p className="chatNotice"><Loader2 className="spin" size={15} /> {gptMessage || 'Avaliando os melhores cortes...'}</p>}
-                  {!gptAccess.available && <p className="gptUnavailable">{gptAccess.reason} Conecte sua conta ChatGPT no painel abaixo; a seleção automática começará assim que estiver disponível.</p>}
+                  {!gptAccess.available && <p className="gptUnavailable">{gptAccess.reason} Conecte sua conta ChatGPT no painel Inteligência IA; a seleção automática começará assim que estiver disponível.</p>}
                 </div>
               )}
               {job?.error && <p className="error">{job.error}</p>}
@@ -955,7 +955,7 @@ export default function App() {
               <div className="tip">
                 <div className="tipIcon"><Sparkles size={18} /></div>
                 <div>
-                  <b>ChatGPT escolhe os melhores cortes</b>
+                  <b>Inteligência IA escolhe os melhores cortes</b>
                   <p>Após a transcrição local, os textos dos trechos e seus timestamps são enviados automaticamente à OpenAI para seleção. O vídeo original e a renderização permanecem neste computador.</p>
                 </div>
               </div>
