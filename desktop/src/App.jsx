@@ -691,29 +691,35 @@ export default function App() {
                 <div><b>H.264</b><small>Codec</small></div>
               </div>
 
+
               {job?.clips?.length > 0 && (() => {
-                const activeClip = job.clips[previewClipIndex];
-                const duration = Math.max(0.1, Number(activeClip?.duration || 0));
-                const safeTime = Math.min(duration, Math.max(0, playheadTime));
-                const playPercent = (safeTime / duration) * 100;
+                const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))})).filter(item=>!clipStates[item.clip.name]?.deleted);
+                const totalDuration = timelineClips.reduce((sum,item)=>sum+item.duration,0) || 0.1;
+                let offset = 0;
+                const segments = timelineClips.map(item=>{const segment={...item,offset};offset+=item.duration;return segment;});
+                const activeSegment = segments.find(item=>item.index===previewClipIndex);
+                const duration = Math.max(0.1,Number(job.clips[previewClipIndex]?.duration||0));
+                const safeTime = Math.min(duration,Math.max(0,playheadTime));
+                const globalTime = (activeSegment?.offset||0)+safeTime;
+                const playPercent = (globalTime/totalDuration)*100;
                 return <section className="capcutTimeline">
                   <div className="timelineTopbar">
-                    <div><b><Scissors size={15}/> Linha do tempo</b><small>{activeClip?.name || 'Corte selecionado'}</small></div>
+                    <div><b><Scissors size={15}/> Linha do tempo do projeto</b><small>{segments.length} cortes · {totalDuration.toFixed(1)} segundos</small></div>
                     <div className="timelineTransport"><span>{safeTime.toFixed(1)}s / {duration.toFixed(1)}s</span><button type="button" onClick={togglePreviewPlayback} disabled={!previewUrl}>{videoPlaying ? 'Ⅱ' : '▶'}</button></div>
                   </div>
                   <div className="timelineViewport">
-                    <div className="timelineRuler"><span>00:00</span><span>{(duration*.25).toFixed(1)}s</span><span>{(duration*.5).toFixed(1)}s</span><span>{(duration*.75).toFixed(1)}s</span><span>{duration.toFixed(1)}s</span></div>
+                    <div className="timelineRuler"><span>00:00</span><span>{(totalDuration*.25).toFixed(1)}s</span><span>{(totalDuration*.5).toFixed(1)}s</span><span>{(totalDuration*.75).toFixed(1)}s</span><span>{totalDuration.toFixed(1)}s</span></div>
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><Video size={13}/> VÍDEO</div>
-                      <div className="trackLane videoLane" onClick={seekPreview}>
-                        <div className="videoClipBlock"><span className="videoClipName">{activeClip?.name || 'Vídeo'}</span></div>
+                      <div className="trackLane videoLane">
+                        {segments.map((item,segmentIndex)=><button type="button" key={item.clip.name} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onClick={()=>{setPreviewClipIndex(item.index);setPlayheadTime(0);}} title={'Selecionar corte '+(item.index+1)}><span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>)}
                         <div className="timelinePlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><Subtitles size={13}/> TEXTO</div>
                       <div className="trackLane captionLane">
-                        {captionDrafts.map((caption,index)=>{const left=Math.max(0,Math.min(100,(Number(caption.start||0)/duration)*100));const width=Math.max(2,Math.min(100-left,((Number(caption.end||0)-Number(caption.start||0))/duration)*100));return <button type="button" key={index} className={'captionTimelineBlock '+(captionIndex===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>;})}
+                        {activeSegment && captionDrafts.map((caption,index)=>{const left=((activeSegment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={index} className={'captionTimelineBlock '+(captionIndex===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>;})}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
@@ -722,7 +728,7 @@ export default function App() {
                       <label>OUT <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimEnd(e.target.value)}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
                     </div>
                   </div>
-                  <div className="timelineHint">Clique na faixa para posicionar o indicador. Clique em um bloco de legenda para editá-lo.</div>
+                  <div className="timelineHint">Cada bloco representa um corte. Selecione outro corte na faixa; os blocos verdes representam legendas do corte selecionado.</div>
                 </section>;
               })()}
               {job?.clips?.length > 0 && <div className="previewEdit">
