@@ -37,6 +37,8 @@ export default function App() {
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
   const [copiedEditSettings, setCopiedEditSettings] = useState(null);
+  const [aiEditInstruction, setAiEditInstruction] = useState('');
+  const [aiEditBusy, setAiEditBusy] = useState(false);
   const [clipActionBusy, setClipActionBusy] = useState(false);
   const [transitionOptions, setTransitionOptions] = useState([]);
   const [selectedTransition, setSelectedTransition] = useState('cut');
@@ -265,6 +267,33 @@ export default function App() {
       setCaptionStatus(result.message || 'Alterações salvas.');
     } catch (err) { setCaptionStatus(err.message || 'Falha ao salvar.'); }
     finally { setClipActionBusy(false); }
+  };
+
+  const requestAiClipEdit = async () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name || !aiEditInstruction.trim()) return;
+    if (!gptAccess.available || !window.mileclips?.chatgpt?.editClip) {
+      setCaptionStatus('Conecte uma conta ChatGPT com permissão de uso e atualize o aplicativo.');
+      return;
+    }
+    setAiEditBusy(true); setCaptionStatus('O ChatGPT está interpretando seu pedido...');
+    try {
+      const result = await window.mileclips.chatgpt.editClip({
+        instruction: aiEditInstruction, duration: Number(clip.duration),
+        subtitles: captionDrafts, consent: true
+      });
+      const settings = result.edit_settings || {};
+      setFadeIn(settings.fade_in || 0); setFadeOut(settings.fade_out || 0);
+      setTrimStart(settings.trim_start || 0); setTrimEnd(settings.trim_end || 0);
+      if (result.subtitle_changes?.length) {
+        setCaptionDrafts((current) => current.map((item, index) => {
+          const change = result.subtitle_changes.find((entry) => entry.index === index);
+          return change ? { ...item, text: change.text } : item;
+        }));
+      }
+      setCaptionStatus('Plano sugerido: ' + (result.explanation || 'Revise os ajustes e clique em Salvar legendas e edição.'));
+    } catch (err) { setCaptionStatus(err.message || 'Não foi possível interpretar o pedido.'); }
+    finally { setAiEditBusy(false); }
   };
 
   const saveClipEdits = async () => {
@@ -638,6 +667,14 @@ export default function App() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><Subtitles size={18} /><b>Corrigir legendas — Corte {previewClipIndex + 1}</b></div>
                 <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 12px' }}>Revise os textos abaixo. Os tempos e a sincronização serão preservados. Ao salvar, o vídeo será renderizado novamente com as correções.</p>
                 {captionStatus && <p className="chatNotice">{captionStatus}</p>}
+                <div style={{ margin: '14px 0', padding: 12, borderRadius: 9, background: 'rgba(124,99,235,.10)', border: '1px solid rgba(167,139,250,.25)' }}>
+                  <b style={{ fontSize: 13 }}>Edição por comando de texto (ChatGPT)</b>
+                  <p style={{ color: '#9ca3af', fontSize: 12 }}>Ex.: “remova os primeiros 3 segundos, aplique fade-in de 1 segundo e corrija a legenda do segundo bloco”. O pedido e as legendas deste corte serão enviados à sua conta ChatGPT; a renderização continua local.</p>
+                  <textarea value={aiEditInstruction} onChange={(e) => setAiEditInstruction(e.target.value)} rows={2} maxLength={1200} placeholder="Descreva como deseja editar este corte..." style={{ width: '100%', resize: 'vertical', borderRadius: 8, padding: 9, background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,.16)' }} />
+                  <button type="button" className="primaryButton" disabled={aiEditBusy || !aiEditInstruction.trim() || !gptAccess.available} onClick={requestAiClipEdit} style={{ marginTop: 8 }}>
+                    {aiEditBusy ? <Loader2 className="spin" size={16} /> : <Sparkles size={16} />} Interpretar pedido com IA
+                  </button>
+                </div>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
                   <label style={{ fontSize: 13 }}>Remover início (s)<input type="number" min="0" step="0.1" value={trimStart} onChange={(e) => setTrimStart(e.target.value)} style={{ display: 'block', width: 110, padding: 7, marginTop: 4 }} /></label>
                   <label style={{ fontSize: 13 }}>Remover final (s)<input type="number" min="0" step="0.1" value={trimEnd} onChange={(e) => setTrimEnd(e.target.value)} style={{ display: 'block', width: 110, padding: 7, marginTop: 4 }} /></label>
