@@ -199,3 +199,27 @@
 .finalExportOnly>.primaryButton{margin:0!important}
 .finalExportDone{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .finalExportDone p{margin:0;color:#65d6a6;font-size:12px}
+
+/* Timeline: segmentos lado a lado, faixas alinhadas e área expansível */
+.videoLane{position:relative;display:block;min-height:57px;white-space:nowrap}
+.videoClipBlock{top:0!important;bottom:0!important;height:100%;inset-block:0!important;min-width:2px!important;padding:0!important}
+.videoAssetBlock{position:absolute;z-index:3;top:0;bottom:0;display:flex;align-items:center;justify-content:center;gap:4px;overflow:hidden;padding:0 5px;border:1px solid #8a74d8;border-radius:3px;background:linear-gradient(135deg,#48376f,#6b55a4);color:#f2eaff;font-size:8px;font-weight:800;white-space:nowrap}
+.introBlock{left:0;width:7%}
+.creditsBlock{right:0;width:8%;border-color:#aa8b45;background:linear-gradient(135deg,#59451e,#80652d);color:#fff0c5}
+.timelineAssetTools{display:flex;align-items:center;gap:3px}
+.timelineAssetTools label,.timelineAssetTools button{position:relative;width:29px;height:29px;display:grid;place-items:center;border:1px solid transparent;border-radius:5px;background:transparent;color:#b9c0ce;cursor:pointer}
+.timelineAssetTools label:hover,.timelineAssetTools button:hover{background:#3b414c;color:#fff}
+.timelineAssetTools input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.transitionPicker{display:flex;align-items:center;gap:10px;margin:7px 0 10px 90px;padding:8px 10px;border:1px solid #3d4260;border-radius:6px;background:#191e2c;color:#aeb8ce;font-size:9px}
+.transitionPicker select{height:27px;min-width:145px;border:1px solid #58627a;border-radius:4px;background:#252e40;color:#e2e8f5;padding:0 7px;font-size:9px}
+.audioTimelineRow .trackLabel{height:34px}
+.audioAssetLane{position:relative;display:flex;align-items:center;gap:8px;min-width:180px;height:34px;padding:0 10px;border:1px dashed #59627a;border-radius:3px;background:#171d2a;color:#aab6ca;font-size:9px;overflow:hidden}
+.audioAssetLane input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.audioAssetLane span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.audioAssetLane.hasAsset{border-style:solid;border-color:#258a70;background:#123a34;color:#c7fff0}
+.capcutTimeline.timelineExpanded{position:fixed;z-index:900;inset:12px;display:flex;flex-direction:column;margin:0;max-height:none;overflow:auto;background:#0b111d;box-shadow:0 0 0 9999px #02040bd9,0 20px 90px #000}
+.timelineExpanded .timelineViewport{flex:1;min-height:65vh;overflow:auto}
+.timelineExpanded .videoLane{min-height:100px}
+.timelineExpanded .captionLane{height:52px}
+.timelineExpanded .captionTimelineBlock{height:44px}
+@media(max-width:700px){.timelineAssetTools{order:3;width:100%}.timelineToolbar{flex-wrap:wrap}.transitionPicker{margin-left:0}}
