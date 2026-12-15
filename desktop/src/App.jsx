@@ -3,7 +3,7 @@ import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
   CheckCircle2, AlertCircle, Loader2, Download, Clapperboard, Settings2,
-  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown
+  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, Magnet, ZoomIn, ZoomOut
 } from 'lucide-react';
 
 const API = 'http://127.0.0.1:8765';
@@ -35,6 +35,12 @@ export default function App() {
   const previewVideoRef = useRef(null);
   const [playheadTime, setPlayheadTime] = useState(0);
   const [videoPlaying, setVideoPlaying] = useState(false);
+  const [timelineTool, setTimelineTool] = useState('select');
+  const [timelineZoom, setTimelineZoom] = useState(100);
+  const [timelineSnap, setTimelineSnap] = useState(true);
+  const [timelineTrackLocked, setTimelineTrackLocked] = useState(false);
+  const [timelineTrackVisible, setTimelineTrackVisible] = useState(true);
+  const [timelineAudioEnabled, setTimelineAudioEnabled] = useState(true);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [clipStates, setClipStates] = useState({});
   const [fadeIn, setFadeIn] = useState(0);
@@ -703,23 +709,36 @@ export default function App() {
                 const globalTime = (activeSegment?.offset||0)+safeTime;
                 const playPercent = (globalTime/totalDuration)*100;
                 return <section className="capcutTimeline">
+                  <div className="timelineToolbar">
+                    <div className="timelineToolGroup">
+                      <button type="button" title="Adicionar legenda" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Plus size={17}/></button>
+                      <span className="toolDivider"/>
+                      <button type="button" className={timelineTool==='select'?'toolActive':''} title="Ferramenta de seleção" onClick={()=>setTimelineTool('select')}><MousePointer2 size={16}/></button>
+                      <button type="button" className={timelineTool==='split'?'toolActive':''} title="Ferramenta de corte (seleciona o trecho)" onClick={()=>setTimelineTool('split')}><SplitIcon size={16}/></button>
+                      <span className="toolDivider"/>
+                      <button type="button" title="Desfazer ajustes do corte" onClick={()=>{setTrimStart(0);setTrimEnd(0);setFadeIn(0);setFadeOut(0);}}><Undo2 size={16}/></button>
+                      <button type="button" title="Refazer usando ajustes copiados" disabled={!copiedEditSettings} onClick={()=>{setTrimStart(copiedEditSettings.trim_start);setTrimEnd(copiedEditSettings.trim_end);setFadeIn(copiedEditSettings.fade_in);setFadeOut(copiedEditSettings.fade_out);}}><Redo2 size={16}/></button>
+                      <button type="button" title="Excluir corte selecionado" onClick={()=>{if(window.confirm('Excluir este corte do projeto? O arquivo original será preservado até a limpeza confirmada.'))saveClipState({deleted:true});}}><Trash2 size={16}/></button>
+                    </div>
+                    <div className="timelineZoom"><button type="button" title="Diminuir zoom" onClick={()=>setTimelineZoom(v=>Math.max(60,v-10))}><ZoomOut size={14}/></button><input aria-label="Zoom da timeline" type="range" min="60" max="180" step="10" value={timelineZoom} onChange={e=>setTimelineZoom(Number(e.target.value))}/><button type="button" title="Aumentar zoom" onClick={()=>setTimelineZoom(v=>Math.min(180,v+10))}><ZoomIn size={14}/></button><button type="button" className={timelineSnap?'toolActive':''} title="Encaixe magnético" onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={15}/></button></div>
+                  </div>
                   <div className="timelineTopbar">
-                    <div><b><Scissors size={15}/> Linha do tempo do projeto</b><small>{segments.length} cortes · {totalDuration.toFixed(1)} segundos</small></div>
+                    <div><b><Scissors size={15}/> Linha do tempo</b><small>{segments.length} cortes · {totalDuration.toFixed(1)}s de projeto</small></div>
                     <div className="timelineTransport"><span>{safeTime.toFixed(1)}s / {duration.toFixed(1)}s</span><button type="button" onClick={togglePreviewPlayback} disabled={!previewUrl}>{videoPlaying ? 'Ⅱ' : '▶'}</button></div>
                   </div>
-                  <div className="timelineViewport">
+                  <div className="timelineViewport" style={{'--timeline-zoom':timelineZoom/100}}>
                     <div className="timelineRuler"><span>00:00</span><span>{(totalDuration*.25).toFixed(1)}s</span><span>{(totalDuration*.5).toFixed(1)}s</span><span>{(totalDuration*.75).toFixed(1)}s</span><span>{totalDuration.toFixed(1)}s</span></div>
                     <div className="timelineTrackRow">
-                      <div className="trackLabel"><Video size={13}/> VÍDEO</div>
-                      <div className="trackLane videoLane">
-                        {segments.map((item,segmentIndex)=><button type="button" key={item.clip.name} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onClick={()=>{setPreviewClipIndex(item.index);setPlayheadTime(0);}} title={'Selecionar corte '+(item.index+1)}><span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>)}
+                      <div className="trackLabel"><div className="trackIcons"><button type="button" title={timelineTrackLocked?'Desbloquear faixa':'Bloquear faixa'} onClick={()=>setTimelineTrackLocked(v=>!v)}>{timelineTrackLocked?<Lock size={12}/>:<Lock size={12}/>}</button><button type="button" title={timelineTrackVisible?'Ocultar faixa':'Mostrar faixa'} onClick={()=>setTimelineTrackVisible(v=>!v)}>{timelineTrackVisible?<Eye size={12}/>:<EyeOff size={12}/>}</button><button type="button" title={timelineAudioEnabled?'Silenciar faixa':'Ativar áudio'} onClick={()=>setTimelineAudioEnabled(v=>!v)}>{timelineAudioEnabled?<Volume2 size={12}/>:<VolumeX size={12}/>}</button></div><b>VÍDEO</b></div>
+                      <div className={'trackLane videoLane '+(!timelineTrackVisible?'trackHidden':'')} style={{minWidth:(100*timelineZoom/100)+'%'}}>
+                        {segments.map(item=><button type="button" key={item.clip.name} disabled={timelineTrackLocked} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onClick={()=>{setPreviewClipIndex(item.index);setPlayheadTime(0);}} title={'Selecionar corte '+(item.index+1)}><span className="filmstripFrames"><i/><i/><i/><i/><i/><i/></span><span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>)}
                         <div className="timelinePlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
                     <div className="timelineTrackRow">
-                      <div className="trackLabel"><Subtitles size={13}/> TEXTO</div>
-                      <div className="trackLane captionLane">
-                        {activeSegment && captionDrafts.map((caption,index)=>{const left=((activeSegment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={index} className={'captionTimelineBlock '+(captionIndex===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>;})}
+                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
+                      <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
+                        {timelineTrackVisible && activeSegment && captionDrafts.map((caption,index)=>{const left=((activeSegment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={index} className={'captionTimelineBlock '+(captionIndex===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>;})}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
@@ -728,7 +747,7 @@ export default function App() {
                       <label>OUT <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimEnd(e.target.value)}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
                     </div>
                   </div>
-                  <div className="timelineHint">Cada bloco representa um corte. Selecione outro corte na faixa; os blocos verdes representam legendas do corte selecionado.</div>
+                  <div className="timelineHint">Use a barra de ferramentas para selecionar, cortar visualmente, ajustar zoom e controlar as faixas. Os blocos verdes são as legendas.</div>
                 </section>;
               })()}
               {job?.clips?.length > 0 && <div className="previewEdit">
