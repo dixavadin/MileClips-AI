@@ -22,10 +22,12 @@ $form = New-Object System.Windows.Forms.Form
 $form.Text = $branding.name
 $form.ClientSize = New-Object System.Drawing.Size(640, 430)
 $form.StartPosition = 'CenterScreen'
-$form.FormBorderStyle = 'FixedSingle'
+$form.FormBorderStyle = 'None'
 $form.MaximizeBox = $false
 $form.MinimizeBox = $false
-$form.TopMost = $true
+$form.TopMost = $false
+$form.Opacity = 0.92
+$form.ShowInTaskbar = $false
 $form.BackColor = [System.Drawing.Color]::FromArgb(8, 13, 27)
 
 $logoPanel = New-Object System.Windows.Forms.Panel
@@ -129,6 +131,16 @@ $script:position = 0
 $script:direction = 1
 $script:launcherProcess = $null
 $timer.Add_Tick({
+    if (-not $script:sentBehind) {
+        # Keep the splash visible but never above Explorer, folders, or other applications.
+        $form.TopMost = $false
+        $form.SendToBack()
+        try {
+            Add-Type -Namespace MileClips.Native -Name WindowOrder -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);' -ErrorAction SilentlyContinue
+            [MileClips.Native.WindowOrder]::SetWindowPos($form.Handle, [IntPtr]1, 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0010) | Out-Null
+        } catch {}
+        $script:sentBehind = $true
+    }
     $script:position += 12 * $script:direction
     if ($script:position -ge ($track.Width-$bar.Width)) { $script:direction = -1 }
     if ($script:position -le 0) { $script:direction = 1 }
