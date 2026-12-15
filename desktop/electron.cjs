@@ -120,8 +120,15 @@ function installIpc() {
     }
     const saved = { name, logoDataUrl };
     await fs.writeFile(path.join(app.getPath('userData'), 'branding.json'), JSON.stringify(saved, null, 2), 'utf8');
+    if (logoDataUrl) {
+      const imageMatch = logoDataUrl.match(/^data:image\/(png|jpeg);base64,([A-Za-z0-9+/=]+)$/);
+      await fs.writeFile(path.join(app.getPath('userData'), 'branding-logo.' + (imageMatch[1] === 'png' ? 'png' : 'jpg')), Buffer.from(imageMatch[2], 'base64'));
+    }
     app.setName(name);
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.setTitle(name);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.setTitle(name);
+      if (logoDataUrl) mainWindow.setIcon(path.join(app.getPath('userData'), 'branding-logo.' + (logoDataUrl.startsWith('data:image/png;') ? 'png' : 'jpg')));
+    }
     return saved;
   });
     handle('app:get-startup-status', async () => startupStatus);
