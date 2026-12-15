@@ -27,6 +27,14 @@ O projeto inclui o submódulo oficial `vendor/sign-in-with-chatgpt-devkit`, fixa
 - Git com suporte a submódulos.
 - FFmpeg e FFprobe no PATH.
 
+## Instalador Windows Full
+
+O instalador **MileClipsAI-Full-Setup.exe** é gerado automaticamente pelo GitHub Actions após cada envio para a branch principal. Baixe-o na seção **Actions → MileClips CI → Artifacts** do repositório.
+
+O instalador prepara Git, Node.js LTS, Python 3.12 e FFmpeg via Windows Package Manager (winget), baixa o repositório com o submódulo oficial, instala as dependências, compila a interface e cria o atalho na Área de Trabalho. É necessária conexão com a internet e o winget/App Installer atualizado. A instalação é por usuário, sem exigir elevação administrativa quando os instaladores dos pré-requisitos permitirem.
+
+A pasta de instalação fica em `%LOCALAPPDATA%\\MileClips AI\\app`. Ao executar novamente o instalador, ele tenta atualizar a instalação existente sem apagar os arquivos locais do projeto. Faça backup dos projetos importantes antes de atualizações.
+
 ## Clonar e iniciar
 
 Clone incluindo o DevKit oficial:
