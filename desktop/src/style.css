@@ -261,3 +261,6 @@
 .savedProjectIcon{width:42px;height:42px;border-radius:10px;background:#252044;color:#b6a6ff;display:grid;place-items:center}
 .savedProjectInfo strong,.savedProjectInfo small{display:block}.savedProjectInfo strong{font-size:13px}.savedProjectInfo small{margin-top:5px;color:#8790a8;font-size:10px}
 .libraryEmpty{padding:45px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:10px;color:#aab3c8}.libraryEmpty h2{margin:0;color:#eef1fa}.libraryEmpty p{margin:0 0 8px;font-size:12px}
+
+.timelineFooterActions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:12px 2px 2px;margin-top:8px;border-top:1px solid rgba(125,140,170,.18)}
+.timelineFooterActions .confirmProjectEdits{min-width:190px}
