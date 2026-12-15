@@ -1107,6 +1107,8 @@ def update_output_captions(filename: str, payload: dict):
     if not metadata_path.is_file():
         raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if payload.get("approved") is True and data.get("captions_pending_render"):
+        raise HTTPException(409, "Existem legendas salvas que ainda não foram aplicadas ao vídeo. Renderize o corte antes de confirmar o projeto.")
     if "approved" in payload:
         data["approved"] = bool(payload["approved"])
     if "deleted" in payload:
@@ -1130,9 +1132,6 @@ def update_output_captions(filename: str, payload: dict):
         metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
                 "deleted": data.get("deleted", False)}
-    source = Path(data.get("source", "")).resolve()
-    if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
-        raise HTTPException(410, "O vídeo original já foi removido. Gere novamente o corte para corrigir as legendas.")
     subtitles = payload.get("subtitles")
     if not isinstance(subtitles, list) or len(subtitles) != len(data.get("subtitles", [])):
         raise HTTPException(400, "A quantidade de blocos de legenda não pode ser alterada.")
@@ -1143,6 +1142,15 @@ def update_output_captions(filename: str, payload: dict):
             raise HTTPException(400, "Cada bloco de legenda deve ter até 500 caracteres.")
         original = data["subtitles"][index]
         cleaned.append({"start": original["start"], "end": original["end"], "text": text})
+    if payload.get("subtitles_only") is True:
+        data["subtitles"] = cleaned
+        data["captions_pending_render"] = True
+        data["approved"] = False
+        metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        return {"message": "Texto das legendas salvo. Aplique as alterações ao vídeo ao concluir a revisão.", "pending_render": True}
+    source = Path(data.get("source", "")).resolve()
+    if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
+        raise HTTPException(410, "O vídeo original já foi removido. Gere novamente o corte para corrigir as legendas.")
     data["subtitles"] = cleaned
     edit_settings = data.get("edit_settings", {})
     original_clip = data.get("base_clip", data["clip"])
@@ -1163,6 +1171,7 @@ def update_output_captions(filename: str, payload: dict):
                 temp_transcript, music, bool(data.get("face_tracking", True)),
                 edit_settings=edit_settings)
     data["clip"] = edited_clip
+    data["captions_pending_render"] = False
     temp_output.replace(output)
     metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return {"message": "Legendas corrigidas e vídeo atualizado.", "name": filename}
