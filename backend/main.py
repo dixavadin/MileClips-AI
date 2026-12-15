@@ -33,6 +33,28 @@ app.add_middleware(
 )
 
 
+def cleanup_job_temp_files(job_id: str, job: dict):
+    """Remove temporários do job, preservando os vídeos finais."""
+    try:
+        job_dir = (INPUTS / job_id).resolve()
+        inputs_root = INPUTS.resolve()
+        if job_dir.parent == inputs_root and job_dir.exists():
+            shutil.rmtree(job_dir, ignore_errors=True)
+    except Exception:
+        pass
+    source_value = job.get("_source")
+    if source_value:
+        try:
+            source = Path(source_value).resolve()
+            inputs_root = INPUTS.resolve()
+            if source.parent == inputs_root and source.is_file():
+                source.unlink(missing_ok=True)
+        except Exception:
+            pass
+    for key in ("_source", "_transcript", "_info", "_music", "transcript"):
+        job.pop(key, None)
+
+
 class ProcessRequest(BaseModel):
     source: Optional[str] = None
     file_name: Optional[str] = None
@@ -397,6 +419,7 @@ def process_job(job_id: str, request: ProcessRequest):
                    source_name=source.name, transcript_available=bool(transcript))
     except Exception as exc:
         job.update(status="error", error=str(exc), message="Falha na análise local")
+        cleanup_job_temp_files(job_id, job)
 
 
 def render_selected_job(job_id: str, candidate_ids: list[int]):
@@ -421,8 +444,16 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
             job["message"] = f"Renderizando corte {index}/{len(selected)}"
         job.update(status="completed", progress=100, message="Cortes renderizados", clips=results)
     except Exception as exc:
+        # Remove apenas saídas parciais; vídeos já finalizados não são apagados.
+        for partial in OUTPUT.glob(f"{job_id}_corte_*"):
+            try:
+                if partial.is_file():
+                    partial.unlink(missing_ok=True)
+            except Exception:
+                pass
         job.update(status="error", error=str(exc), message="Falha ao renderizar os cortes")
-
+    finally:
+        cleanup_job_temp_files(job_id, job)
 
 @app.get("/health")
 def health():
