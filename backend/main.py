@@ -318,7 +318,7 @@ def make_caption_cues(transcript: list[dict], max_line_chars: int = 32) -> list[
                 for offset in range(0, len(lines), 2):
                     cues.append({
                         "start": float(segment["start"]), "end": float(segment["end"]),
-                        "text": "\\n".join(lines[offset:offset + 2])
+                        "text": "\n".join(lines[offset:offset + 2])
                     })
             continue
 
@@ -334,7 +334,7 @@ def make_caption_cues(transcript: list[dict], max_line_chars: int = 32) -> list[
                 cues.append({
                     "start": max(0.0, float(cue_start)),
                     "end": max(float(cue_start) + 0.08, float(cue_end)),
-                    "text": "\\n".join(group)
+                    "text": "\n".join(group)
                 })
             group, line, line_count = [], "", 1
             cue_start = cue_end = None
@@ -378,7 +378,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     rows = []
     for item in items:
-        text = item["text"].replace("{", "(").replace("}", ")").replace("\\", "").replace("\r", "").replace("\n", r"\\N")
+        text = item["text"].replace("{", "(").replace("}", ")").replace("\\", "").replace("\r", "").replace("\n", r"\N")
         if text:
             rows.append(f"Dialogue: 0,{ass_time(item['start'])},{ass_time(item['end'])},Default,,0,0,0,,{text}")
     path.write_text(header + "\n".join(rows), encoding="utf-8")
