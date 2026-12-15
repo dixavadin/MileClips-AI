@@ -30,6 +30,8 @@ export default function App() {
   const [captionDrafts, setCaptionDrafts] = useState([]);
   const [captionBusy, setCaptionBusy] = useState(false);
   const [captionStatus, setCaptionStatus] = useState('');
+  const [captionModalOpen, setCaptionModalOpen] = useState(false);
+  const [captionIndex, setCaptionIndex] = useState(0);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [clipStates, setClipStates] = useState({});
   const [fadeIn, setFadeIn] = useState(0);
@@ -669,6 +671,28 @@ export default function App() {
                 <div><b>MP4</b><small>Formato</small></div>
                 <div><b>H.264</b><small>Codec</small></div>
               </div>
+              {job?.clips?.length > 0 && <div className="previewEdit">
+                <div className="previewEditHeader"><div><span className="fieldLabel">EDIÇÃO DO CORTE {previewClipIndex + 1}</span><p>Faça ajustes sem sair da prévia do vídeo.</p></div><span className={clipStates[job?.clips?.[previewClipIndex]?.name]?.approved ? 'approvalPill approved' : 'approvalPill'}>{clipStates[job?.clips?.[previewClipIndex]?.name]?.approved ? '✓ Aprovado' : 'Em edição'}</span></div>
+                <div className="editControlGrid">
+                  <label>Remover início <span>(seg.)</span><input type="number" min="0" step="0.1" value={trimStart} onChange={(e) => setTrimStart(e.target.value)} /></label>
+                  <label>Remover final <span>(seg.)</span><input type="number" min="0" step="0.1" value={trimEnd} onChange={(e) => setTrimEnd(e.target.value)} /></label>
+                  <label>Fade-in <span>(seg.)</span><input type="number" min="0" max="10" step="0.1" value={fadeIn} onChange={(e) => setFadeIn(e.target.value)} /></label>
+                  <label>Fade-out <span>(seg.)</span><input type="number" min="0" max="10" step="0.1" value={fadeOut} onChange={(e) => setFadeOut(e.target.value)} /></label>
+                </div>
+                <div className="editActionRow">
+                  <button type="button" className="editPrimary" disabled={captionBusy} onClick={saveClipEdits}>{captionBusy ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} Aplicar edição</button>
+                  <button type="button" className="editSecondary" onClick={() => setCopiedEditSettings({ fade_in:Number(fadeIn), fade_out:Number(fadeOut), trim_start:Number(trimStart), trim_end:Number(trimEnd) })}>Copiar ajustes</button>
+                  <button type="button" className="editSecondary" disabled={!copiedEditSettings} onClick={() => { setFadeIn(copiedEditSettings.fade_in); setFadeOut(copiedEditSettings.fade_out); setTrimStart(copiedEditSettings.trim_start); setTrimEnd(copiedEditSettings.trim_end); }}>Colar</button>
+                </div>
+                <div className="editActionRow">
+                  <button type="button" className="editSecondary" disabled={clipActionBusy || clipStates[job?.clips?.[previewClipIndex]?.name]?.approved} onClick={() => saveClipState({ approved: true })}><CheckCircle2 size={15}/> Confirmar corte</button>
+                  <button type="button" className="editSecondary" disabled={clipActionBusy} onClick={() => saveClipState({ approved: false })}>Reabrir</button>
+                  <button type="button" className="editDanger" disabled={clipActionBusy} onClick={() => { if (window.confirm('Ocultar este corte do projeto? O arquivo será preservado até a montagem final.')) saveClipState({ deleted: true }); }}>Excluir corte</button>
+                </div>
+                <div className="captionLaunchRow"><div><b>Legendas</b><small>{captionDrafts.length} trechos sincronizados</small></div><button type="button" className="editSecondary" disabled={!captionDrafts.length} onClick={() => { setCaptionIndex(0); setCaptionModalOpen(true); }}><Subtitles size={15}/> Editar legendas</button></div>
+                <div className="aiEditInline"><div><b><Sparkles size={15}/> Edição inteligente</b><small>Descreva o ajuste e deixe o ChatGPT preparar a edição. O processamento continua local.</small></div><textarea value={aiEditInstruction} onChange={(e) => setAiEditInstruction(e.target.value)} rows={2} maxLength={1200} placeholder="Ex.: remova 2 segundos do início e aplique fade-in de 1 segundo..." /><button type="button" className="editSecondary" disabled={aiEditBusy || !aiEditInstruction.trim() || !gptAccess.available} onClick={requestAiClipEdit}>{aiEditBusy ? <Loader2 className="spin" size={15}/> : <Sparkles size={15}/>} Interpretar com IA</button></div>
+                {captionStatus && <p className="chatNotice">{captionStatus}</p>}
+              </div>}
             </div>
 
             <div className="panel progressPanel">
@@ -734,41 +758,7 @@ export default function App() {
                   {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16} /> : <Video size={16} />} GERAR VÍDEO FINAL
                 </button>}
               </section>}
-              {job?.clips?.length > 0 && <section className="captionEditor" style={{ marginTop: 18, padding: 16, border: '1px solid rgba(255,255,255,.12)', borderRadius: 12 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><Subtitles size={18} /><b>Corrigir legendas — Corte {previewClipIndex + 1}</b></div>
-                <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 12px' }}>Revise os textos abaixo. Os tempos e a sincronização serão preservados. Ao salvar, o vídeo será renderizado novamente com as correções.</p>
-                {captionStatus && <p className="chatNotice">{captionStatus}</p>}
-                <div style={{ margin: '14px 0', padding: 12, borderRadius: 9, background: 'rgba(124,99,235,.10)', border: '1px solid rgba(167,139,250,.25)' }}>
-                  <b style={{ fontSize: 13 }}>Edição por comando de texto (ChatGPT)</b>
-                  <p style={{ color: '#9ca3af', fontSize: 12 }}>Ex.: “remova os primeiros 3 segundos, aplique fade-in de 1 segundo e corrija a legenda do segundo bloco”. O pedido e as legendas deste corte serão enviados à sua conta ChatGPT; a renderização continua local.</p>
-                  <textarea value={aiEditInstruction} onChange={(e) => setAiEditInstruction(e.target.value)} rows={2} maxLength={1200} placeholder="Descreva como deseja editar este corte..." style={{ width: '100%', resize: 'vertical', borderRadius: 8, padding: 9, background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,.16)' }} />
-                  <button type="button" className="primaryButton" disabled={aiEditBusy || !aiEditInstruction.trim() || !gptAccess.available} onClick={requestAiClipEdit} style={{ marginTop: 8 }}>
-                    {aiEditBusy ? <Loader2 className="spin" size={16} /> : <Sparkles size={16} />} Interpretar pedido com IA
-                  </button>
-                </div>
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
-                  <label style={{ fontSize: 13 }}>Remover início (s)<input type="number" min="0" step="0.1" value={trimStart} onChange={(e) => setTrimStart(e.target.value)} style={{ display: 'block', width: 110, padding: 7, marginTop: 4 }} /></label>
-                  <label style={{ fontSize: 13 }}>Remover final (s)<input type="number" min="0" step="0.1" value={trimEnd} onChange={(e) => setTrimEnd(e.target.value)} style={{ display: 'block', width: 110, padding: 7, marginTop: 4 }} /></label>
-                  <label style={{ fontSize: 13 }}>Fade-in (s)<input type="number" min="0" max="10" step="0.1" value={fadeIn} onChange={(e) => setFadeIn(e.target.value)} style={{ display: 'block', width: 90, padding: 7, marginTop: 4 }} /></label>
-                  <label style={{ fontSize: 13 }}>Fade-out (s)<input type="number" min="0" max="10" step="0.1" value={fadeOut} onChange={(e) => setFadeOut(e.target.value)} style={{ display: 'block', width: 90, padding: 7, marginTop: 4 }} /></label>
-                </div>
-                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
-                  <button type="button" className="primaryButton" disabled={clipActionBusy || clipStates[job?.clips?.[previewClipIndex]?.name]?.approved} onClick={() => saveClipState({ approved: true })}>✓ Confirmar corte</button>
-                  <button type="button" className="primaryButton" disabled={clipActionBusy} onClick={() => saveClipState({ approved: false })}>Reabrir edição</button>
-                  <button type="button" className="primaryButton" disabled={clipActionBusy} onClick={() => { if (window.confirm('Ocultar este corte do projeto? O arquivo será preservado até a montagem final.')) saveClipState({ deleted: true }); }}>Excluir corte</button>
-                  <button type="button" className="primaryButton" disabled={captionBusy} onClick={saveClipEdits}>Aplicar edição de vídeo</button>
-                  <button type="button" className="primaryButton" onClick={() => setCopiedEditSettings({ fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd) })}>Copiar edição</button>
-                  <button type="button" className="primaryButton" disabled={!copiedEditSettings} onClick={() => { setFadeIn(copiedEditSettings.fade_in); setFadeOut(copiedEditSettings.fade_out); setTrimStart(copiedEditSettings.trim_start); setTrimEnd(copiedEditSettings.trim_end); }}>Colar edição</button>
-                </div>
-                {captionDrafts.map((item, index) => <label key={index} style={{ display: 'block', marginBottom: 10 }}>
-                  <small style={{ display: 'block', color: '#9ca3af', marginBottom: 4 }}>{Number(item.start).toFixed(1)}s – {Number(item.end).toFixed(1)}s</small>
-                  <textarea value={item.text} rows={2} onChange={(event) => setCaptionDrafts((current) => current.map((caption, i) => i === index ? { ...caption, text: event.target.value } : caption))} style={{ width: '100%', resize: 'vertical', borderRadius: 8, padding: 9, background: '#111827', color: '#fff', border: '1px solid rgba(255,255,255,.16)' }} />
-                </label>)}
-                <button type="button" className="primaryButton" disabled={captionBusy || !captionDrafts.length} onClick={saveClipEdits} style={{ marginTop: 8 }}>
-                  {captionBusy ? <Loader2 className="spin" size={16} /> : <Subtitles size={16} />} Salvar legendas e edição
-                </button>
-              </section>
-              }
+
             </div>
 
             <div className="rightExtras">
@@ -783,6 +773,18 @@ export default function App() {
             </div>
           </section>
         </div>
+
+      {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
+        <section className="captionModal" role="dialog" aria-modal="true" aria-labelledby="captionModalTitle">
+          <div className="captionModalHead"><div><span className="fieldLabel">REVISÃO DE TEXTO</span><h2 id="captionModalTitle">Editar legendas</h2><p>Revise cada trecho mantendo a sincronização original.</p></div><button type="button" className="modalClose" onClick={() => setCaptionModalOpen(false)} aria-label="Fechar">×</button></div>
+          {captionDrafts.length > 0 ? <>
+            <div className="captionPosition"><span>LEGENDA {captionIndex + 1} DE {captionDrafts.length}</span><b>{Number(captionDrafts[captionIndex]?.start || 0).toFixed(1)}s – {Number(captionDrafts[captionIndex]?.end || 0).toFixed(1)}s</b></div>
+            <textarea className="captionModalInput" autoFocus rows={4} value={captionDrafts[captionIndex]?.text || ''} onChange={(event) => setCaptionDrafts((current) => current.map((item, index) => index === captionIndex ? { ...item, text: event.target.value } : item))} placeholder="Digite o texto da legenda..." />
+            {captionStatus && <p className="chatNotice">{captionStatus}</p>}
+            <div className="captionModalActions"><button type="button" className="editSecondary" disabled={captionIndex === 0} onClick={() => setCaptionIndex((index) => Math.max(0,index-1))}>← Anterior</button><button type="button" className="editPrimary" disabled={captionBusy} onClick={saveCaptionCorrections}>{captionBusy ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} Salvar</button><button type="button" className="editSecondary" disabled={captionIndex >= captionDrafts.length-1} onClick={() => setCaptionIndex((index) => Math.min(captionDrafts.length-1,index+1))}>Próxima →</button></div>
+          </> : <p className="emptyCaptions">Este corte não possui legendas.</p>}
+        </section>
+      </div>}
       </main>
     </div>
   );
