@@ -753,6 +753,186 @@ def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
     return {"id": job_id, "status": "rendering", "clips": len(validated)}
 
 
+
+
+FINAL_ASSETS = OUTPUT / "project_assets"
+FINAL_ASSETS.mkdir(parents=True, exist_ok=True)
+FINAL_TRANSITIONS = {
+    "cut": {"label": "Corte seco", "fade": 0.0},
+    "fade": {"label": "Fade para preto", "fade": 0.6},
+    "soft": {"label": "Fade suave", "fade": 1.2},
+}
+
+
+def project_metadata(job_id: str):
+    files = sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
+    if not files:
+        raise HTTPException(404, "Projeto ou cortes não encontrados.")
+    clips = []
+    for metadata_path in files:
+        data = json.loads(metadata_path.read_text(encoding="utf-8"))
+        video_path = metadata_path.with_suffix(".mp4")
+        if video_path.is_file():
+            clips.append((video_path, data))
+    return clips
+
+
+@app.get("/projects/{job_id}/transitions")
+def list_project_transitions(job_id: str):
+    # Transições nativas do FFmpeg; não dependem de downloads ou APIs externas.
+    return {"transitions": [{"id": key, **value} for key, value in FINAL_TRANSITIONS.items()]}
+
+
+@app.post("/projects/{job_id}/assets/{kind}")
+async def upload_project_asset(job_id: str, kind: str, file: UploadFile = File(...)):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id) or kind not in ("intro", "credits"):
+        raise HTTPException(400, "Projeto ou tipo de recurso inválido.")
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in (".mp4", ".mov", ".mkv", ".webm"):
+        raise HTTPException(400, "Envie um vídeo MP4, MOV, MKV ou WEBM.")
+    folder = FINAL_ASSETS / job_id
+    folder.mkdir(parents=True, exist_ok=True)
+    destination = folder / f"{kind}{suffix}"
+    raw = await file.read(2 * 1024 * 1024 * 1024 + 1)
+    if len(raw) > 2 * 1024 * 1024 * 1024:
+        raise HTTPException(413, "O vídeo excede o limite de 2 GB.")
+    temporary = destination.with_suffix(destination.suffix + ".tmp")
+    temporary.write_bytes(raw)
+    try:
+        probe(temporary)
+    except Exception as exc:
+        temporary.unlink(missing_ok=True)
+        raise HTTPException(400, f"Vídeo inválido: {exc}") from exc
+    for old in folder.glob(f"{kind}.*"):
+        if old != temporary and old != destination:
+            old.unlink(missing_ok=True)
+    temporary.replace(destination)
+    return {"kind": kind, "file": destination.name, "message": "Recurso salvo no projeto."}
+
+
+def render_final_project(job_id: str, settings: dict):
+    clips = project_metadata(job_id)
+    active = [(path, data) for path, data in clips if not data.get("deleted", False)]
+    if not active:
+        raise RuntimeError("O projeto não possui cortes ativos.")
+    unapproved = [path.name for path, data in active if not data.get("approved", False)]
+    if unapproved:
+        raise RuntimeError("Todos os cortes ativos precisam estar confirmados antes da exportação.")
+    transition = settings.get("transition", "cut")
+    if transition not in FINAL_TRANSITIONS:
+        raise RuntimeError("Transição inválida.")
+    folder = FINAL_ASSETS / job_id
+    segments = []
+    for kind in ("intro",):
+        found = next(iter(folder.glob(f"{kind}.*")), None) if folder.exists() else None
+        if found and found.is_file():
+            segments.append(found)
+    segments.extend(path for path, _ in active)
+    if folder.exists():
+        found = next(iter(folder.glob("credits.*")), None)
+        if found and found.is_file():
+            segments.append(found)
+    work = folder / "render" if folder.exists() else FINAL_ASSETS / job_id / "render"
+    work.mkdir(parents=True, exist_ok=True)
+    normalized = []
+    fade = FINAL_TRANSITIONS[transition]["fade"]
+    for index, source in enumerate(segments):
+        info = probe(source)
+        duration = info["duration"]
+        filters = ["scale=1080:1920:force_original_aspect_ratio=decrease",
+                   "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black", "setsar=1", "fps=30"]
+        if fade > 0 and index > 0:
+            filters.append(f"fade=t=in:st=0:d={min(fade, duration / 2):.3f}")
+        if fade > 0 and index < len(segments) - 1:
+            filters.append(f"fade=t=out:st={max(0, duration - fade):.3f}:d={min(fade, duration / 2):.3f}")
+        target = work / f"segment_{index:02d}.mp4"
+        command = ["ffmpeg", "-y", "-i", str(source), "-vf", ",".join(filters),
+                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "22"]
+        if info.get("has_audio"):
+            command += ["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "128k"]
+        else:
+            command += ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
+                        "-shortest", "-c:a", "aac", "-b:a", "128k"]
+        command += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)]
+        run(command, timeout=7200)
+        normalized.append(target)
+    concat_file = work / "concat.txt"
+    concat_file.write_text("".join(f"file '{item.as_posix().replace(chr(39), chr(39)+chr(92)+chr(39)+chr(39))}'\n" for item in normalized), encoding="utf-8")
+    final_path = OUTPUT / f"{job_id}_video_final.mp4"
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
+         "-c", "copy", "-movflags", "+faststart", str(final_path)], timeout=7200)
+    if not final_path.is_file() or final_path.stat().st_size <= 0:
+        raise RuntimeError("O FFmpeg não gerou um arquivo final válido.")
+    probe(final_path)
+    (OUTPUT / f"{job_id}_final.json").write_text(json.dumps({
+        "job_id": job_id, "file": final_path.name, "transition": transition,
+        "segments": [item.name for item in segments], "completed": True
+    }, ensure_ascii=False), encoding="utf-8")
+    return final_path
+
+
+@app.post("/projects/{job_id}/render")
+def render_project(job_id: str, payload: dict, background_tasks: BackgroundTasks):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Identificador de projeto inválido.")
+    clips = project_metadata(job_id)
+    active = [(path, data) for path, data in clips if not data.get("deleted", False)]
+    if not active:
+        raise HTTPException(409, "Não há cortes ativos.")
+    if any(not data.get("approved", False) for _, data in active):
+        raise HTTPException(409, "Confirme todos os cortes ativos antes de montar o vídeo final.")
+    settings = {"transition": payload.get("transition", "cut")}
+    if settings["transition"] not in FINAL_TRANSITIONS:
+        raise HTTPException(400, "Transição não reconhecida.")
+    state_path = OUTPUT / f"{job_id}_final_status.json"
+    state_path.write_text(json.dumps({"status": "rendering", "progress": 0}, ensure_ascii=False), encoding="utf-8")
+    def task():
+        try:
+            result = render_final_project(job_id, settings)
+            state_path.write_text(json.dumps({"status": "completed", "progress": 100,
+                                              "file": result.name,
+                                              "download_url": f"/projects/{job_id}/download"}, ensure_ascii=False), encoding="utf-8")
+        except Exception as exc:
+            state_path.write_text(json.dumps({"status": "error", "error": str(exc)}, ensure_ascii=False), encoding="utf-8")
+    background_tasks.add_task(task)
+    return {"status": "rendering", "message": "Montagem final iniciada."}
+
+
+@app.get("/projects/{job_id}/status")
+def final_project_status(job_id: str):
+    state_path = OUTPUT / f"{job_id}_final_status.json"
+    if not state_path.is_file():
+        return {"status": "not_started"}
+    return json.loads(state_path.read_text(encoding="utf-8"))
+
+
+@app.get("/projects/{job_id}/download")
+def download_final_project(job_id: str):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Identificador inválido.")
+    path = OUTPUT / f"{job_id}_video_final.mp4"
+    if not path.is_file():
+        raise HTTPException(404, "Vídeo final ainda não foi gerado.")
+    return FileResponse(path, media_type="video/mp4", filename=path.name)
+
+
+@app.post("/projects/{job_id}/cleanup")
+def cleanup_project(job_id: str, payload: dict):
+    if payload.get("confirm") is not True:
+        raise HTTPException(400, "A limpeza exige confirmação explícita.")
+    final_path = OUTPUT / f"{job_id}_video_final.mp4"
+    if not final_path.is_file():
+        raise HTTPException(409, "A limpeza só é permitida após a exportação final.")
+    clips = project_metadata(job_id)
+    job = {"_source": clips[0][1].get("source")}
+    cleanup_job_temp_files(job_id, job)
+    for path, _ in clips:
+        path.unlink(missing_ok=True)
+        path.with_suffix(".captions.json").unlink(missing_ok=True)
+        path.with_suffix(".ass").unlink(missing_ok=True)
+    return {"message": "Arquivos intermediários removidos. O vídeo final foi preservado."}
+
+
 @app.get("/outputs")
 def outputs():
     return {"files": [{"name": path.name, "size": path.stat().st_size,
