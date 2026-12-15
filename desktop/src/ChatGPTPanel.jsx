@@ -64,12 +64,13 @@ export default function ChatGPTPanel({ onAvailabilityChange }) {
         <>
           <div className="accountRow">
             <div className="accountAvatar">{(label[0] || 'C').toUpperCase()}</div>
-            <div className="accountIdentity"><b>{label}</b><small>{session.sharing ? 'Permissão de uso do plano concedida' : 'Identidade conectada; uso do plano não autorizado'}</small></div>
+            <div className="accountIdentity"><b>{label}</b><small>Conectado via ChatGPT · {session.sharing ? 'Permissão de uso do plano concedida' : 'Identidade conectada; uso do plano não autorizado'}</small></div>
             <ShieldCheck size={18} color={session.sharing ? '#49d6a0' : '#e0b45e'} />
           </div>
           {!session.sharing && (
             <div className="planWarning"><AlertTriangle size={16} /><span>Esta conta não concedeu a permissão de uso do plano exigida para a análise GPT. A classificação permanece bloqueada até que a própria conta receba essa autorização.</span></div>
           )}
+          <div className="chatProviderInfo"><BrainCircuit size={14} /> Provedor conectado: <strong>ChatGPT (OpenAI)</strong></div>
           <div className="accountActions">
             <button onClick={() => run(() => api().addAccount())} disabled={state.accountBusy}><Plus size={15} /> Adicionar conta</button>
             <button onClick={() => run(() => api().openUsage())}><ExternalLink size={14} /> Uso</button>
