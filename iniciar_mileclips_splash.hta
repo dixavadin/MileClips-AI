@@ -1,5 +1,29 @@
 <!DOCTYPE html>
-<html><head><title>MileClips AI</title><hta:application id="mileclipsSplash" applicationname="MileClips AI" border="none" caption="no" showintaskbar="yes" singleinstance="yes" sysmenu="no" windowstate="normal" scroll="no" /><meta charset="utf-8"/><script language="JScript">
-function startMileClips(){try{var shell=new ActiveXObject("WScript.Shell");var fso=new ActiveXObject("Scripting.FileSystemObject");var root=fso.GetParentFolderName(location.pathname.replace(/^\\/+/, "").replace(/\\//g,"\\\\"));var script=fso.BuildPath(root,"iniciar_mileclips_splash.ps1");shell.Run('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "'+script+'"',0,false);}catch(e){alert("Não foi possível iniciar o MileClips: "+e.message);}window.close();}
-window.onload=startMileClips;
-</script></head><body></body></html>
+<html>
+<head>
+  <title>MileClips AI</title>
+  <hta:application id="mileclipsSplash" applicationname="MileClips AI"
+    border="none" caption="no" showintaskbar="no" singleinstance="yes"
+    sysmenu="no" windowstate="minimize" scroll="no" />
+  <meta charset="utf-8" />
+  <script language="JScript">
+    function startMileClips() {
+      try {
+        var shell = new ActiveXObject("WScript.Shell");
+        var fso = new ActiveXObject("Scripting.FileSystemObject");
+        var currentPath = decodeURIComponent(location.pathname);
+        if (currentPath.charAt(0) === "/") currentPath = currentPath.substr(1);
+        currentPath = currentPath.split("/").join("\\");
+        var root = fso.GetParentFolderName(currentPath);
+        var script = fso.BuildPath(root, "iniciar_mileclips_splash.ps1");
+        shell.Run('powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' + script + '"', 0, false);
+      } catch (e) {
+        alert("Não foi possível iniciar o MileClips: " + e.message);
+      }
+      window.close();
+    }
+    window.onload = startMileClips;
+  </script>
+</head>
+<body></body>
+</html>
