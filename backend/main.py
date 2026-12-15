@@ -808,6 +808,36 @@ def list_projects():
     return {"projects": projects}
 
 
+@app.delete("/projects/{job_id}")
+def delete_project(job_id: str):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Identificador de projeto inválido.")
+
+    # Remove only files and folders explicitly owned by this project ID.
+    project_files = list(OUTPUT.glob(f"{job_id}_*"))
+    project_input_dir = (INPUTS / job_id).resolve()
+    inputs_root = INPUTS.resolve()
+    if project_input_dir.parent != inputs_root:
+        raise HTTPException(400, "Caminho de projeto inválido.")
+
+    removed_files = 0
+    for path in project_files:
+        try:
+            if path.is_file() or path.is_symlink():
+                path.unlink(missing_ok=True)
+                removed_files += 1
+            elif path.is_dir():
+                shutil.rmtree(path)
+        except OSError as exc:
+            raise HTTPException(500, f"Não foi possível remover {path.name}: {exc}") from exc
+
+    shutil.rmtree(FINAL_ASSETS / job_id, ignore_errors=True)
+    if project_input_dir.exists():
+        shutil.rmtree(project_input_dir, ignore_errors=True)
+    JOBS.pop(job_id, None)
+    return {"message": "Projeto e arquivos associados removidos.", "removed_files": removed_files}
+
+
 @app.get("/projects/{job_id}")
 def get_project(job_id: str):
     if not re.fullmatch(r"[a-f0-9]{12}", job_id):
