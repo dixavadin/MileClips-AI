@@ -777,6 +777,64 @@ def project_metadata(job_id: str):
     return clips
 
 
+@app.get("/projects")
+def list_projects():
+    project_ids = set()
+    for item in OUTPUT.glob("*_corte_*.captions.json"):
+        match = re.match(r"([a-f0-9]{12})_corte_", item.name)
+        if match:
+            project_ids.add(match.group(1))
+    for item in OUTPUT.glob("*_final.json"):
+        match = re.match(r"([a-f0-9]{12})_final\\.json$", item.name)
+        if match:
+            project_ids.add(match.group(1))
+    projects = []
+    for job_id in sorted(project_ids, reverse=True):
+        files = sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
+        active = 0
+        approved = 0
+        for metadata_path in files:
+            try:
+                data = json.loads(metadata_path.read_text(encoding="utf-8"))
+                if not data.get("deleted", False):
+                    active += 1
+                    approved += int(bool(data.get("approved", False)))
+            except (OSError, ValueError):
+                continue
+        final_path = OUTPUT / f"{job_id}_video_final.mp4"
+        projects.append({"id": job_id, "clips": active, "approved": approved,
+                         "final_ready": final_path.is_file(),
+                         "editable": bool(files), "name": f"Projeto {job_id}"})
+    return {"projects": projects}
+
+
+@app.get("/projects/{job_id}")
+def get_project(job_id: str):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Identificador de projeto inválido.")
+    files = sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
+    clips = []
+    for metadata_path in files:
+        video_path = metadata_path.with_suffix(".mp4")
+        if not video_path.is_file():
+            continue
+        data = json.loads(metadata_path.read_text(encoding="utf-8"))
+        clip = data.get("clip", {})
+        clips.append({"name": video_path.name, "url": f"/outputs/{video_path.name}",
+                      "download_url": f"/outputs/{video_path.name}/download",
+                      "start": clip.get("start", 0), "end": clip.get("end", 0),
+                      "duration": round(float(clip.get("end", 0)) - float(clip.get("start", 0)), 1),
+                      "transcript": str(clip.get("text", ""))[:500],
+                      "viral_score": 0})
+    if not clips and not (OUTPUT / f"{job_id}_video_final.mp4").is_file():
+        raise HTTPException(404, "Projeto não encontrado.")
+    status_file = OUTPUT / f"{job_id}_final_status.json"
+    final_status = json.loads(status_file.read_text(encoding="utf-8")) if status_file.is_file() else {"status": "not_started"}
+    return {"id": job_id, "status": "completed", "progress": 100,
+            "message": "Projeto carregado do armazenamento local.", "clips": clips,
+            "final_status": final_status, "editable": bool(clips)}
+
+
 @app.get("/projects/{job_id}/transitions")
 def list_project_transitions(job_id: str):
     # Transições nativas do FFmpeg; não dependem de downloads ou APIs externas.
