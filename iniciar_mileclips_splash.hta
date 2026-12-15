@@ -22,16 +22,17 @@
     .bar { height: 100%; width: 32%; border-radius: 8px; background: linear-gradient(90deg,#f21f3b,#ff6573); }
   </style>
   <script language="JScript">
-    var shell, timerId, position = 0, direction = 1, elapsed = 0;
+    var shell, fso, timerId, position = 0, direction = 1, elapsed = 0, statusFile;
     function startMileClips() {
       window.resizeTo(560, 330);
       window.moveTo((screen.availWidth - 560) / 2, (screen.availHeight - 330) / 2);
       shell = new ActiveXObject("WScript.Shell");
-      var fso = new ActiveXObject("Scripting.FileSystemObject");
+      fso = new ActiveXObject("Scripting.FileSystemObject");
       var root = fso.GetParentFolderName(location.pathname.replace(/^\/+/, "").replace(/\//g, "\\"));
       var launcher = fso.BuildPath(root, "iniciar_mileclips.bat");
       shell.CurrentDirectory = root;
-      shell.Run('cmd.exe /c ""' + launcher + '""', 0, false);
+      statusFile = shell.ExpandEnvironmentStrings('%TEMP%') + '\\mileclips-startup-status.txt';
+      shell.Run('"' + launcher + '"', 0, false);
       timerId = window.setInterval(checkStartup, 250);
       animate();
     }
@@ -50,6 +51,12 @@
         return;
       }
       try {
+        if (fso.FileExists(statusFile)) {
+          var reader = fso.OpenTextFile(statusFile, 1);
+          var stage = reader.ReadAll();
+          reader.Close();
+          if (stage) document.getElementById("status").innerText = stage;
+        }
         if (shell.AppActivate("MileClips - Carregando")) {
           window.clearInterval(timerId);
           window.close();
