@@ -984,7 +984,13 @@ def update_output_captions(filename: str, payload: dict):
         fade_out = float(settings.get("fade_out", 0) or 0)
         if not 0 <= fade_in <= 10 or not 0 <= fade_out <= 10:
             raise HTTPException(400, "Fade deve estar entre 0 e 10 segundos.")
-        data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out}
+        trim_start = float(settings.get("trim_start", 0) or 0)
+        trim_end = float(settings.get("trim_end", 0) or 0)
+        clip_duration = float(data["clip"]["end"]) - float(data["clip"]["start"])
+        if trim_start < 0 or trim_end < 0 or trim_start + trim_end >= clip_duration - 5:
+            raise HTTPException(400, "O corte deve preservar pelo menos 5 segundos de vídeo.")
+        data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out,
+                                 "trim_start": trim_start, "trim_end": trim_end}
     if "subtitles" not in payload:
         metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
@@ -1003,16 +1009,24 @@ def update_output_captions(filename: str, payload: dict):
         original = data["subtitles"][index]
         cleaned.append({"start": original["start"], "end": original["end"], "text": text})
     data["subtitles"] = cleaned
+    edit_settings = data.get("edit_settings", {})
+    original_clip = data["clip"]
+    trim_start = float(edit_settings.get("trim_start", 0) or 0)
+    trim_end = float(edit_settings.get("trim_end", 0) or 0)
+    edited_clip = {**original_clip,
+                   "start": float(original_clip["start"]) + trim_start,
+                   "end": float(original_clip["end"]) - trim_end}
     temp_transcript = [
-        {"start": float(item["start"]) + float(data["clip"]["start"]),
-         "end": float(item["end"]) + float(data["clip"]["start"]), "text": item["text"]}
+        {"start": float(item["start"]) + float(original_clip["start"]),
+         "end": float(item["end"]) + float(original_clip["start"]), "text": item["text"]}
         for item in cleaned if item["text"]
     ]
     music = Path(data["music"]) if data.get("music") and Path(data["music"]).is_file() else None
     temp_output = output.with_name(output.stem + "_corrigido.mp4")
-    render_clip(source, data["clip"], temp_output, data["info"], True,
+    render_clip(source, edited_clip, temp_output, data["info"], True,
                 temp_transcript, music, bool(data.get("face_tracking", True)),
-                edit_settings=data.get("edit_settings", {}))
+                edit_settings=edit_settings)
+    data["clip"] = edited_clip
     temp_output.replace(output)
     metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     return {"message": "Legendas corrigidas e vídeo atualizado.", "name": filename}
