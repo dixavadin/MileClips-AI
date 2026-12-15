@@ -18,13 +18,13 @@ echo.
 where node >nul 2>nul
 if errorlevel 1 (
   echo [ERRO] Node.js nao encontrado. Instale Node.js 22.12 ou superior.
-  pause
+  if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
   exit /b 1
 )
 node -e "const v=process.versions.node.split('.').map(Number); if(v[0]<22 || (v[0]===22 && v[1]<12)) process.exit(1)"
 if errorlevel 1 (
   echo [ERRO] Versao do Node.js incompativel. Necessario 22.12 ou superior.
-  pause
+  if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
   exit /b 1
 )
 
@@ -33,7 +33,7 @@ if not exist "vendor\sign-in-with-chatgpt-devkit\packages\local\package.json" (
   git submodule update --init --recursive
   if errorlevel 1 (
     echo [ERRO] Nao foi possivel preparar o submodulo. Verifique o Git.
-    pause
+    if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
     exit /b 1
   )
 )
@@ -44,14 +44,14 @@ if errorlevel 1 (
   echo [ERRO] FFmpeg nao encontrado no PATH.
   echo Instale FFmpeg e FFprobe ou coloque ffmpeg.exe e ffprobe.exe em:
   echo %ROOT%tools\ffmpeg\bin
-  pause
+  if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
   exit /b 1
 )
 where ffprobe >nul 2>nul
 if errorlevel 1 (
   echo [ERRO] FFprobe nao encontrado no PATH.
   echo Coloque ffprobe.exe junto do ffmpeg.exe em tools\ffmpeg\bin
-  pause
+  if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
   exit /b 1
 )
 
@@ -61,7 +61,7 @@ if not exist "%BACKEND_PYTHON%" (
   if errorlevel 1 py -3.11 -m venv "%ROOT%backend\.venv"
   if errorlevel 1 (
     echo [ERRO] Python 3.11 ou 3.12 nao encontrado. Instale uma dessas versoes e tente novamente.
-    pause
+    if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
     exit /b 1
   )
 )
@@ -72,7 +72,7 @@ if errorlevel 1 (
   "%BACKEND_PYTHON%" -m pip install -r "%ROOT%backend\requirements.txt"
   if errorlevel 1 (
     echo [ERRO] Falha ao instalar dependencias Python.
-    pause
+    if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
     exit /b 1
   )
 )
@@ -82,7 +82,7 @@ if not exist "node_modules" (
   call npm install
   if errorlevel 1 (
     echo [ERRO] Falha ao instalar dependencias Node.js.
-    pause
+    if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
     exit /b 1
   )
 )
@@ -102,7 +102,7 @@ if errorlevel 1 (
   powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$ErrorActionPreference='Stop'; $p=Start-Process -FilePath $env:MILECLIPS_PYTHON -ArgumentList 'main.py' -WorkingDirectory $env:MILECLIPS_BACKEND -WindowStyle Hidden -PassThru -RedirectStandardOutput $env:MILECLIPS_STDOUT -RedirectStandardError $env:MILECLIPS_STDERR; Set-Content -LiteralPath $env:MILECLIPS_PIDFILE -Value $p.Id"
   if errorlevel 1 (
     echo [ERRO] O Windows nao conseguiu iniciar o processo Python.
-    pause
+    if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
     exit /b 1
   )
 )
@@ -127,7 +127,7 @@ if not defined BACKEND_READY (
   echo.
   echo Os logs tambem estao salvos na pasta backend.
   call :cleanup_backend
-  pause
+  if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
   exit /b 1
 )
 
@@ -136,7 +136,7 @@ if errorlevel 1 (
   echo [ERRO] Backend respondeu, mas FFmpeg ou FFprobe nao foi detectado.
   type "%TEMP%\mileclips-health.json"
   call :cleanup_backend
-  pause
+  if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
   exit /b 1
 )
 
