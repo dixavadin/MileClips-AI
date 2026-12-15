@@ -45,10 +45,9 @@
     }
     function checkStartup() {
       elapsed += 250;
-      if (elapsed >= 180000) {
-        document.getElementById("status").innerText = "A inicialização está demorando. Verifique os logs na pasta backend.";
-        window.clearInterval(timerId);
-        return;
+      if (elapsed >= 600000) {
+        document.getElementById("status").innerText = "A inicialização continua em andamento. Consulte backend\\frontend-startup.log.";
+        elapsed = 0;
       }
       try {
         if (fso.FileExists(statusFile)) {
