@@ -386,6 +386,8 @@ def process_job(job_id: str, request: ProcessRequest):
             source = download_source(video_url, job_dir)
         else:
             raise RuntimeError("Selecione um arquivo ou informe uma URL.")
+        # Registra a origem para removê-la também se probe/transcrição falhar.
+        job["_source"] = str(source)
         job["progress"] = 10
         job["message"] = "Analisando vídeo e transcrevendo localmente"
         info = probe(source)
