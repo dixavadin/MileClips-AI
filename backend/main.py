@@ -861,10 +861,13 @@ def list_project_transitions(job_id: str):
 
 @app.post("/projects/{job_id}/assets/{kind}")
 async def upload_project_asset(job_id: str, kind: str, file: UploadFile = File(...)):
-    if not re.fullmatch(r"[a-f0-9]{12}", job_id) or kind not in ("intro", "credits"):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id) or kind not in ("intro", "credits", "audio"):
         raise HTTPException(400, "Projeto ou tipo de recurso inválido.")
     suffix = Path(file.filename or "").suffix.lower()
-    if suffix not in (".mp4", ".mov", ".mkv", ".webm"):
+    if kind == "audio":
+        if suffix not in (".mp3", ".wav", ".m4a", ".aac", ".ogg", ".flac"):
+            raise HTTPException(400, "Envie um áudio MP3, WAV, M4A, AAC, OGG ou FLAC.")
+    elif suffix not in (".mp4", ".mov", ".mkv", ".webm"):
         raise HTTPException(400, "Envie um vídeo MP4, MOV, MKV ou WEBM.")
     folder = FINAL_ASSETS / job_id
     folder.mkdir(parents=True, exist_ok=True)
@@ -881,7 +884,10 @@ async def upload_project_asset(job_id: str, kind: str, file: UploadFile = File(.
                 if total > 2 * 1024 * 1024 * 1024:
                     raise HTTPException(413, "O vídeo excede o limite de 2 GB.")
                 output_file.write(chunk)
-        probe(temporary)
+        if kind == "audio":
+            run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "json", str(temporary)])
+        else:
+            probe(temporary)
     except HTTPException:
         temporary.unlink(missing_ok=True)
         raise
@@ -952,6 +958,14 @@ def render_final_project(job_id: str, settings: dict):
     final_path = OUTPUT / f"{job_id}_video_final.mp4"
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
          "-c", "copy", "-movflags", "+faststart", str(final_path)], timeout=7200)
+    audio_asset = next(iter(folder.glob("audio.*")), None) if folder.exists() else None
+    if audio_asset and audio_asset.is_file():
+        mixed_path = final_path.with_name(final_path.stem + "_audio.mp4")
+        run(["ffmpeg", "-y", "-i", str(final_path), "-stream_loop", "-1", "-i", str(audio_asset),
+             "-filter_complex", "[1:a]volume=0.18,aresample=async=1:first_pts=0[a]",
+             "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+             "-shortest", "-movflags", "+faststart", str(mixed_path)], timeout=7200)
+        mixed_path.replace(final_path)
     if not final_path.is_file() or final_path.stat().st_size <= 0:
         raise RuntimeError("O FFmpeg não gerou um arquivo final válido.")
     probe(final_path)
