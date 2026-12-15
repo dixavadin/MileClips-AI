@@ -846,14 +846,15 @@ def render_final_project(job_id: str, settings: dict):
         if fade > 0 and index < len(segments) - 1:
             filters.append(f"fade=t=out:st={max(0, duration - fade):.3f}:d={min(fade, duration / 2):.3f}")
         target = work / f"segment_{index:02d}.mp4"
-        command = ["ffmpeg", "-y", "-i", str(source), "-vf", ",".join(filters),
-                   "-c:v", "libx264", "-preset", "veryfast", "-crf", "22"]
-        if info.get("has_audio"):
-            command += ["-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-b:a", "128k"]
+        command = ["ffmpeg", "-y", "-i", str(source)]
+        if not info.get("has_audio"):
+            command += ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100"]
+            command += ["-map", "0:v:0", "-map", "1:a:0", "-shortest"]
         else:
-            command += ["-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=44100",
-                        "-shortest", "-c:a", "aac", "-b:a", "128k"]
-        command += ["-pix_fmt", "yuv420p", "-movflags", "+faststart", str(target)]
+            command += ["-map", "0:v:0", "-map", "0:a:0?", "-af", "aresample=async=1:first_pts=0"]
+        command += ["-vf", ",".join(filters), "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+                    "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(target)]
         run(command, timeout=7200)
         normalized.append(target)
     concat_file = work / "concat.txt"
