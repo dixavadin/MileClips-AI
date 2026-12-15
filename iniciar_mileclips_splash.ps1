@@ -64,7 +64,7 @@ $title.Size = New-Object System.Drawing.Size(580, 58)
 $form.Controls.Add($title)
 
 $tag = New-Object System.Windows.Forms.Label
-$tag.Text = [System.Text.Encoding]::UTF8.GetString([System.Text.Encoding]::UTF8.GetBytes('Estúdio de Criação'))
+$tag.Text = 'Est' + [char]0x00FA + 'dio de Cria' + [char]0x00E7 + [char]0x00E3 + 'o'
 $tag.Font = New-Object System.Drawing.Font('Segoe UI', 9)
 $tag.ForeColor = [System.Drawing.Color]::FromArgb(170, 190, 220)
 $tag.TextAlign = 'MiddleCenter'
