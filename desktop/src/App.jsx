@@ -3,7 +3,7 @@ import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
   CheckCircle2, AlertCircle, Loader2, Download, Clapperboard, Settings2,
-  MonitorPlay, Link as LinkIcon, Sparkles
+  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown
 } from 'lucide-react';
 
 const API = 'http://127.0.0.1:8765';
@@ -199,6 +199,27 @@ export default function App() {
   };
 
   useEffect(() => { refreshSavedProjects(); }, []);
+
+  const moveClip = async (clipIndex, direction) => {
+    if (!job?.id) return;
+    const next = [...job.clips];
+    const target = clipIndex + direction;
+    if (target < 0 || target >= next.length) return;
+    [next[clipIndex], next[target]] = [next[target], next[clipIndex]];
+    setJob((current) => ({ ...current, clips: next }));
+    try {
+      const response = await fetch(API + '/projects/' + job.id + '/order', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clips: next.map((item) => item.name) })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível salvar a ordem.');
+      setDownloadMessage('Ordem da linha do tempo atualizada.');
+    } catch (err) {
+      setError(err.message);
+      setJob((current) => ({ ...current, clips: job.clips }));
+    }
+  };
 
   const reopenSavedProject = async () => {
     if (!projectToLoad) return;
@@ -684,6 +705,8 @@ export default function App() {
                     <div className="clipInfo"><b>Corte {String(index + 1).padStart(2, '0')} {approved ? '✓ APROVADO' : ''}</b>
                       <small>{clip.duration}s · {clip.start}s – {clip.end}s</small></div>
                     <div className="score"><Zap size={13} />{clip.viral_score}</div>
+                    <button className="downloadClip" type="button" title="Mover corte para cima" disabled={index === 0} onClick={() => moveClip(index, -1)}><ArrowUp size={15} /></button>
+                    <button className="downloadClip" type="button" title="Mover corte para baixo" disabled={index === job.clips.length - 1} onClick={() => moveClip(index, 1)}><ArrowDown size={15} /></button>
                     <button className="downloadClip" type="button" title="Baixar corte" disabled={downloadBusy === clip.name}
                       onClick={() => downloadClip(clip)}>{downloadBusy === clip.name ? <Loader2 className="spin" size={16} /> : <Download size={16} />}</button>
                   </div>;
