@@ -34,6 +34,9 @@ export default function App() {
   const [clipStates, setClipStates] = useState({});
   const [fadeIn, setFadeIn] = useState(0);
   const [fadeOut, setFadeOut] = useState(0);
+  const [trimStart, setTrimStart] = useState(0);
+  const [trimEnd, setTrimEnd] = useState(0);
+  const [copiedEditSettings, setCopiedEditSettings] = useState(null);
   const [clipActionBusy, setClipActionBusy] = useState(false);
   const [transitionOptions, setTransitionOptions] = useState([]);
   const [selectedTransition, setSelectedTransition] = useState('cut');
@@ -158,10 +161,26 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
+
+  useEffect(() => {
+    if (job?.status !== 'completed' || !job?.clips?.length) return;
+    let active = true;
+    Promise.all(job.clips.map(async (clip) => {
+      try {
+        const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions');
+        if (!response.ok) return null;
+        const data = await response.json();
+        return [clip.name, { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} }];
+      } catch { return null; }
+    })).then((entries) => {
+      if (active) setClipStates((current) => ({ ...current, ...Object.fromEntries(entries.filter(Boolean)) }));
+    });
+    return () => { active = false; };
+  }, [job?.status, job?.clips]);
 
   useEffect(() => {
     if (!job?.id || job?.status !== 'completed') return;
@@ -255,7 +274,7 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut) } })
+        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd) } })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
@@ -620,6 +639,8 @@ export default function App() {
                 <p style={{ color: '#9ca3af', fontSize: 13, margin: '0 0 12px' }}>Revise os textos abaixo. Os tempos e a sincronização serão preservados. Ao salvar, o vídeo será renderizado novamente com as correções.</p>
                 {captionStatus && <p className="chatNotice">{captionStatus}</p>}
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 14 }}>
+                  <label style={{ fontSize: 13 }}>Remover início (s)<input type="number" min="0" step="0.1" value={trimStart} onChange={(e) => setTrimStart(e.target.value)} style={{ display: 'block', width: 110, padding: 7, marginTop: 4 }} /></label>
+                  <label style={{ fontSize: 13 }}>Remover final (s)<input type="number" min="0" step="0.1" value={trimEnd} onChange={(e) => setTrimEnd(e.target.value)} style={{ display: 'block', width: 110, padding: 7, marginTop: 4 }} /></label>
                   <label style={{ fontSize: 13 }}>Fade-in (s)<input type="number" min="0" max="10" step="0.1" value={fadeIn} onChange={(e) => setFadeIn(e.target.value)} style={{ display: 'block', width: 90, padding: 7, marginTop: 4 }} /></label>
                   <label style={{ fontSize: 13 }}>Fade-out (s)<input type="number" min="0" max="10" step="0.1" value={fadeOut} onChange={(e) => setFadeOut(e.target.value)} style={{ display: 'block', width: 90, padding: 7, marginTop: 4 }} /></label>
                 </div>
@@ -628,6 +649,8 @@ export default function App() {
                   <button type="button" className="primaryButton" disabled={clipActionBusy} onClick={() => saveClipState({ approved: false })}>Reabrir edição</button>
                   <button type="button" className="primaryButton" disabled={clipActionBusy} onClick={() => { if (window.confirm('Ocultar este corte do projeto? O arquivo será preservado até a montagem final.')) saveClipState({ deleted: true }); }}>Excluir corte</button>
                   <button type="button" className="primaryButton" disabled={captionBusy} onClick={saveClipEdits}>Aplicar edição de vídeo</button>
+                  <button type="button" className="primaryButton" onClick={() => setCopiedEditSettings({ fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd) })}>Copiar edição</button>
+                  <button type="button" className="primaryButton" disabled={!copiedEditSettings} onClick={() => { setFadeIn(copiedEditSettings.fade_in); setFadeOut(copiedEditSettings.fade_out); setTrimStart(copiedEditSettings.trim_start); setTrimEnd(copiedEditSettings.trim_end); }}>Colar edição</button>
                 </div>
                 {captionDrafts.map((item, index) => <label key={index} style={{ display: 'block', marginBottom: 10 }}>
                   <small style={{ display: 'block', color: '#9ca3af', marginBottom: 4 }}>{Number(item.start).toFixed(1)}s – {Number(item.end).toFixed(1)}s</small>
