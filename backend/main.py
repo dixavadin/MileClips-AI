@@ -1137,8 +1137,6 @@ def update_output_captions(filename: str, payload: dict):
     if not metadata_path.is_file():
         raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
-    if payload.get("approved") is True and data.get("captions_pending_render"):
-        raise HTTPException(409, "Existem legendas salvas que ainda não foram aplicadas ao vídeo. Renderize o corte antes de confirmar o projeto.")
     if "approved" in payload:
         data["approved"] = bool(payload["approved"])
     if "deleted" in payload:
