@@ -265,7 +265,7 @@ export default function App() {
       const response = await fetch(API + '/projects/' + projectId);
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível abrir o projeto.');
-      setJob(data); setPreviewClipIndex(0); setPreviewCandidateId(null); setClipStates({});
+      setJob(data); setPreviewClipIndex(0); setPreviewCandidateId(null); setClipStates({}); setProjectEditsConfirmed(false); setConfirmingEdits(false); setIntroFile(null); setCreditsFile(null); setAudioFile(null);
       setFinalStatus(data.final_status || { status: 'not_started' });
       setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]);
       setCaptionStatus('Projeto carregado do armazenamento local.');
@@ -281,7 +281,7 @@ export default function App() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível abrir o projeto.');
       setJob(data); setPreviewClipIndex(0); setPreviewCandidateId(null);
-      setClipStates({});
+      setClipStates({}); setProjectEditsConfirmed(false); setConfirmingEdits(false); setIntroFile(null); setCreditsFile(null); setAudioFile(null);
       setFinalStatus(data.final_status || { status: 'not_started' });
       setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]);
       setCaptionStatus('Projeto carregado do armazenamento local.');
@@ -488,10 +488,53 @@ export default function App() {
     return () => clearInterval(timer);
   }, [job?.id, job?.status]);
 
+  const startNewProject = () => {
+    setActivePage('new');
+    setJob(null);
+    setUrl('');
+    setFile(null);
+    setBusy(false);
+    setError('');
+    setPreviewClipIndex(0);
+    setPreviewCandidateId(null);
+    setPreviewUrl('');
+    setPreviewError('');
+    setPlayheadTime(0);
+    setCaptionDrafts([]);
+    setCaptionStatus('');
+    setCaptionModalOpen(false);
+    setCaptionIndex(0);
+    setClipStates({});
+    setCaptionTimelineByClip({});
+    setProjectEditsConfirmed(false);
+    setConfirmingEdits(false);
+    setFinalStatus({ status: 'not_started' });
+    setFinalBusy(false);
+    setIntroFile(null);
+    setCreditsFile(null);
+    setAudioFile(null);
+    setSelectedTransition('cut');
+    setShowTransitionPicker(false);
+    setTimelineExpanded(false);
+    setTimelineZoom(100);
+    setTimelineTool('select');
+    setProjectToLoad('');
+    setSelectionInitializedJob(null);
+    setSelectedCandidates([]);
+    setGptEvaluations([]);
+    setGptMessage('');
+    setShareConsent(false);
+    autoSelectionJob.current = null;
+  };
+
   const start = async () => {
     setError('');
     setBusy(true);
     setJob(null);
+    setProjectEditsConfirmed(false);
+    setClipStates({});
+    setFinalStatus({ status: 'not_started' });
+    setIntroFile(null); setCreditsFile(null); setAudioFile(null);
     setPreviewClipIndex(0);
     setPreviewCandidateId(null);
     try {
@@ -625,8 +668,8 @@ export default function App() {
           <div className="brandIcon">{branding.logoDataUrl ? <img src={branding.logoDataUrl} alt="Logo"/> : <Scissors size={23}/>}</div>
           <div><b>{branding.name}</b><small>STUDIO DE CRIAÇÃO</small></div>
         </div>
-        <button type="button" className={"nav "+(activePage==='new'?'active':'')} onClick={()=>setActivePage('new')}><Clapperboard size={18}/> Novo projeto</button>
-        <button type="button" className={"nav "+(activePage==='library'?'active':'')} onClick={()=>{setActivePage('library');refreshSavedProjects();}}><Video size={18}/> Meus cortes</button>
+        <button type="button" className={"nav "+(activePage==='new'?'active':'')} onClick={startNewProject}><Clapperboard size={18}/> Novo projeto</button>
+        <button type="button" className={"nav "+(activePage==='library'?'active':'')} onClick={()=>{setActivePage('library');refreshSavedProjects();}}><Video size={18}/> Meus projetos</button>
         <button type="button" className={"nav "+(activePage==='settings'?'active':'')} onClick={()=>setActivePage('settings')}><Settings2 size={18}/> Configurações</button>
         <div className="sideBottom">
           <div className="local">
@@ -664,27 +707,11 @@ export default function App() {
             <button type="button" className="primaryButton saveBrandingButton" disabled={brandingBusy||!brandingDraft.name.trim()} onClick={saveBranding}>{brandingBusy?<Loader2 className="spin" size={15}/>:<CheckCircle2 size={15}/>} Salvar identidade</button>
           </div>
         </section> : activePage === 'library' ? <section className="libraryPage">
-          <div className="pageHeading"><span className="eyebrow">BIBLIOTECA LOCAL</span><h1>Meus cortes</h1><p>Projetos e vídeos salvos neste computador.</p></div>
+          <div className="pageHeading"><span className="eyebrow">BIBLIOTECA LOCAL</span><h1>Meus projetos</h1><p>Projetos e vídeos salvos neste computador.</p></div>
           <div className="libraryToolbar"><button type="button" className="paste" onClick={refreshSavedProjects}><FolderOpen size={15}/> Atualizar lista</button></div>
           {savedProjects.length ? <div className="savedProjectGrid">{savedProjects.map(item=><article className="savedProjectCard" key={item.id}><div className="savedProjectIcon"><Video size={22}/></div><div className="savedProjectInfo"><strong>{item.name||'Projeto sem nome'}</strong><small>{item.clips} cortes · {item.final_ready?'Vídeo final disponível':'Em edição'}</small></div><button type="button" className="primaryButton" onClick={async()=>{setProjectToLoad(item.id);setActivePage('new');await reopenSavedProjectFor(item.id);}}>Abrir projeto</button></article>)}</div> : <div className="panel libraryEmpty"><FolderOpen size={28}/><h2>Nenhum corte salvo ainda</h2><p>Quando você gerar cortes, seus projetos aparecerão aqui.</p><button type="button" className="primaryButton" onClick={()=>setActivePage('new')}>Criar novo projeto</button></div>}
         </section> : <div className="content">
           <section className="left">
-            <div className="panel" style={{ marginBottom: 16 }}>
-              <div className="panelTitle">
-                <span className="step"><FolderOpen size={17} /></span>
-                <div><h2>Projetos salvos</h2><p>Reabra projetos e continue a edição neste computador.</p></div>
-              </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                <select value={projectToLoad} onChange={(e) => setProjectToLoad(e.target.value)} style={{ flex: 1, minWidth: 180 }}>
-                  <option value="">Selecione um projeto...</option>
-                  {savedProjects.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.clips} cortes{item.final_ready ? ' · final exportado' : ''}</option>)}
-                </select>
-                <button type="button" className="primaryButton" disabled={!projectToLoad || projectsBusy} onClick={reopenSavedProject}>
-                  {projectsBusy ? <Loader2 className="spin" size={15} /> : <FolderOpen size={15} />} Abrir projeto
-                </button>
-                <button type="button" className="paste" onClick={refreshSavedProjects}>Atualizar</button>
-              </div>
-            </div>
             <div className="panel source">
               <div className="panelTitle">
                 <span className="step">01</span>
