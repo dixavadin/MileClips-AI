@@ -58,6 +58,7 @@ export default function App() {
   const [audioFile, setAudioFile] = useState(null);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [projectEditsConfirmed, setProjectEditsConfirmed] = useState(false);
+  const [confirmingEdits, setConfirmingEdits] = useState(false);
   const [startupStatus, setStartupStatus] = useState({state:'checking', message:'Verificando atualização...'});
   const [captionTimelineByClip, setCaptionTimelineByClip] = useState({});
   const [showTransitionPicker, setShowTransitionPicker] = useState(false);
@@ -286,6 +287,28 @@ export default function App() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || 'Falha ao enviar recurso.');
     setDownloadMessage((kind === 'intro' ? 'Intro' : kind === 'credits' ? 'Créditos' : 'Áudio') + ' salvo no projeto.');
+  };
+
+  const confirmProjectEdits = async () => {
+    if (!job?.clips?.length) return;
+    setConfirmingEdits(true);
+    try {
+      const activeClips = job.clips.filter(clip => !clipStates[clip.name]?.deleted);
+      if (!activeClips.length) throw new Error('Não há cortes ativos para exportar.');
+      await Promise.all(activeClips.map(async clip => {
+        const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
+          method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ approved: true })
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || 'Não foi possível confirmar ' + clip.name);
+      }));
+      setClipStates(current => ({ ...current, ...Object.fromEntries(activeClips.map(clip => [clip.name, { ...(current[clip.name] || {}), approved: true }])) }));
+      setProjectEditsConfirmed(true);
+      setCaptionStatus('Edição do projeto confirmada. Você já pode gerar o vídeo final.');
+    } catch (err) {
+      setProjectEditsConfirmed(false);
+      setCaptionStatus(err.message || 'Falha ao confirmar a edição.');
+    } finally { setConfirmingEdits(false); }
   };
 
   const renderFinalProject = async () => {
@@ -810,7 +833,7 @@ export default function App() {
                 {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15}/> {finalStatus.message || 'Exportando vídeo final...'}</p>}
                 {finalStatus.status === 'completed' && <div className="finalExportDone"><p>✓ Vídeo final exportado com sucesso.</p><button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16}/> Baixar vídeo final</button>{job?.clips?.length>0 && <button type="button" className="primaryButton" onClick={cleanupProject}>Limpar intermediários...</button>}{finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}</div>}
                 {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <>
-                  <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || finalBusy || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={()=>setProjectEditsConfirmed(true)}><CheckCircle2 size={16}/> {projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
+                  <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || confirmingEdits || finalBusy || !job.clips.some(clip=>!clipStates[clip.name]?.deleted)} onClick={confirmProjectEdits}><CheckCircle2 size={16}/> {confirmingEdits?'CONFIRMANDO...':projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
                   <button type="button" className="primaryButton" disabled={!projectEditsConfirmed || finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted) || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject}>
                   {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16}/> : <Video size={16}/>} GERAR VÍDEO FINAL
                   </button>
