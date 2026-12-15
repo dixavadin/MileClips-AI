@@ -119,23 +119,42 @@ def transcribe(video: Path, language: str):
         detected_language = language if language != "auto" else None
         segments, _info = model.transcribe(
             str(video), language=detected_language,
-            vad_filter=True, word_timestamps=False
+            vad_filter=True, word_timestamps=True
         )
-        transcript = [
-            {"start": float(segment.start), "end": float(segment.end), "text": segment.text.strip()}
-            for segment in segments if segment.text.strip()
-        ]
+        transcript = []
+        for segment in segments:
+            text = segment.text.strip()
+            if not text:
+                continue
+            words = [
+                {"start": float(word.start), "end": float(word.end), "text": word.word}
+                for word in (segment.words or [])
+                if word.start is not None and word.end is not None and word.word.strip()
+            ]
+            transcript.append({
+                "start": float(segment.start), "end": float(segment.end),
+                "text": text, "words": words
+            })
 
         # O VAD pode eliminar falas baixas ou áudio com ruído. Tenta novamente sem VAD.
         if not transcript:
             segments, _info = model.transcribe(
                 str(video), language=detected_language,
-                vad_filter=False, word_timestamps=False
+                vad_filter=False, word_timestamps=True
             )
-            transcript = [
-                {"start": float(segment.start), "end": float(segment.end), "text": segment.text.strip()}
-                for segment in segments if segment.text.strip()
-            ]
+            for segment in segments:
+                text = segment.text.strip()
+                if not text:
+                    continue
+                words = [
+                    {"start": float(word.start), "end": float(word.end), "text": word.word}
+                    for word in (segment.words or [])
+                    if word.start is not None and word.end is not None and word.word.strip()
+                ]
+                transcript.append({
+                    "start": float(segment.start), "end": float(segment.end),
+                    "text": text, "words": words
+                })
 
         if not transcript:
             raise RuntimeError(
@@ -277,6 +296,74 @@ def ass_time(seconds: float):
     return f"{hours}:{minutes:02d}:{remaining:05.2f}"
 
 
+def make_caption_cues(transcript: list[dict], max_line_chars: int = 32) -> list[dict]:
+    """Create readable two-line caption cues timed from Whisper word timestamps."""
+    cues = []
+    for segment in transcript:
+        words = segment.get("words") or []
+        if not words:
+            text = str(segment.get("text", "")).strip()
+            if text:
+                lines = []
+                current = ""
+                for token in text.split():
+                    candidate = (current + " " + token).strip()
+                    if len(candidate) > max_line_chars and current:
+                        lines.append(current)
+                        current = token
+                    else:
+                        current = candidate
+                if current:
+                    lines.append(current)
+                for offset in range(0, len(lines), 2):
+                    cues.append({
+                        "start": float(segment["start"]), "end": float(segment["end"]),
+                        "text": "\\n".join(lines[offset:offset + 2])
+                    })
+            continue
+
+        group = []
+        line = ""
+        line_count = 1
+        cue_start = None
+        cue_end = None
+
+        def flush():
+            nonlocal group, line, line_count, cue_start, cue_end
+            if group:
+                cues.append({
+                    "start": max(0.0, float(cue_start)),
+                    "end": max(float(cue_start) + 0.08, float(cue_end)),
+                    "text": "\\n".join(group)
+                })
+            group, line, line_count = [], "", 1
+            cue_start = cue_end = None
+
+        for word in words:
+            token = str(word["text"]).strip()
+            if not token:
+                continue
+            candidate = (line + " " + token).strip()
+            if len(candidate) > max_line_chars and line:
+                if line_count == 2:
+                    flush()
+                    candidate = token
+                else:
+                    group.append(line)
+                    line = token
+                    line_count = 2
+                    cue_end = float(word["end"])
+                    continue
+            if cue_start is None:
+                cue_start = float(word["start"])
+            line = candidate
+            cue_end = float(word["end"])
+        if line:
+            group.append(line)
+        flush()
+    return cues
+
+
 def make_ass(path: Path, items: list[dict]):
     header = """[Script Info]
 ScriptType: v4.00+
@@ -290,7 +377,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     rows = []
     for item in items:
-        text = item["text"].replace("{", "(").replace("}", ")").replace("\\", "")
+        text = item["text"].replace("{", "(").replace("}", ")").replace("\\", "").replace("\r", "").replace("\n", r"\\N")
         if text:
             rows.append(f"Dialogue: 0,{ass_time(item['start'])},{ass_time(item['end'])},Default,,0,0,0,,{text}")
     path.write_text(header + "\n".join(rows), encoding="utf-8")
@@ -314,9 +401,10 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
             "[0:v]scale=1080:1920:force_original_aspect_ratio=decrease,"
             "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
         )
+    caption_cues = make_caption_cues(transcript)
     clip_subtitles = [
         {"start": max(0, item["start"] - start), "end": min(end - start, item["end"] - start), "text": item["text"]}
-        for item in transcript if item["start"] < end and item["end"] > start
+        for item in caption_cues if item["start"] < end and item["end"] > start
     ]
     if captions and clip_subtitles:
         ass_path = dest.with_suffix(".ass")
@@ -440,7 +528,8 @@ def render_selected_job(job_id: str, candidate_ids: list[int]):
                 {"start": round(max(0, item["start"] - clip["start"]), 3),
                  "end": round(min(clip["end"] - clip["start"], item["end"] - clip["start"]), 3),
                  "text": item["text"]}
-                for item in transcript if item["start"] < clip["end"] and item["end"] > clip["start"]
+                for item in make_caption_cues(transcript)
+                if item["start"] < clip["end"] and item["end"] > clip["start"]
             ]
             metadata_path = destination.with_suffix(".captions.json")
             metadata_path.write_text(json.dumps({
