@@ -257,6 +257,20 @@ export default function App() {
     }
   };
 
+  const deleteSavedProject = async (projectId) => {
+    const project = savedProjects.find(item => item.id === projectId);
+    const label = project?.name || ('Projeto ' + projectId);
+    if (!window.confirm('Excluir permanentemente ' + label + '? Todos os cortes, legendas, arquivos temporários e o vídeo final deste projeto serão apagados. Esta ação não pode ser desfeita.')) return;
+    try {
+      const response = await fetch(API + '/projects/' + projectId, { method: 'DELETE' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.detail || 'Não foi possível excluir o projeto.');
+      if (job?.id === projectId) { setJob(null); setClipStates({}); setCaptionTimelineByClip({}); setProjectEditsConfirmed(false); setFinalStatus({ status: 'not_started' }); setPreviewUrl(''); setCaptionDrafts([]); setIntroFile(null); setCreditsFile(null); setAudioFile(null); }
+      if (projectToLoad === projectId) setProjectToLoad('');
+      await refreshSavedProjects();
+      setDownloadMessage('Projeto excluído permanentemente.');
+    } catch (err) { setError(err.message || 'Falha ao excluir projeto.'); }
+  };
   const reopenSavedProjectFor = async (projectId) => {
     if (!projectId) return;
     setProjectToLoad(projectId);
@@ -709,7 +723,7 @@ export default function App() {
         </section> : activePage === 'library' ? <section className="libraryPage">
           <div className="pageHeading"><span className="eyebrow">BIBLIOTECA LOCAL</span><h1>Meus projetos</h1><p>Projetos e vídeos salvos neste computador.</p></div>
           <div className="libraryToolbar"><button type="button" className="paste" onClick={refreshSavedProjects}><FolderOpen size={15}/> Atualizar lista</button></div>
-          {savedProjects.length ? <div className="savedProjectGrid">{savedProjects.map(item=><article className="savedProjectCard" key={item.id}><div className="savedProjectIcon"><Video size={22}/></div><div className="savedProjectInfo"><strong>{item.name||'Projeto sem nome'}</strong><small>{item.clips} cortes · {item.final_ready?'Vídeo final disponível':'Em edição'}</small></div><button type="button" className="primaryButton" onClick={async()=>{setProjectToLoad(item.id);setActivePage('new');await reopenSavedProjectFor(item.id);}}>Abrir projeto</button></article>)}</div> : <div className="panel libraryEmpty"><FolderOpen size={28}/><h2>Nenhum corte salvo ainda</h2><p>Quando você gerar cortes, seus projetos aparecerão aqui.</p><button type="button" className="primaryButton" onClick={()=>setActivePage('new')}>Criar novo projeto</button></div>}
+          {savedProjects.length ? <div className="savedProjectGrid">{savedProjects.map(item=><article className="savedProjectCard" key={item.id}><div className="savedProjectIcon"><Video size={22}/></div><div className="savedProjectInfo"><strong>{item.name||'Projeto sem nome'}</strong><small>{item.clips} cortes · {item.final_ready?'Vídeo final disponível':'Em edição'}</small></div><div className="savedProjectActions"><button type="button" className="primaryButton" onClick={async()=>{setProjectToLoad(item.id);setActivePage('new');await reopenSavedProjectFor(item.id);}}>Abrir projeto</button><button type="button" className="deleteProjectButton" onClick={()=>deleteSavedProject(item.id)} title="Excluir projeto"><Trash2 size={15}/> Excluir</button></div></article>)}</div></div> : <div className="panel libraryEmpty"><FolderOpen size={28}/><h2>Nenhum corte salvo ainda</h2><p>Quando você gerar cortes, seus projetos aparecerão aqui.</p><button type="button" className="primaryButton" onClick={()=>setActivePage('new')}>Criar novo projeto</button></div>}
         </section> : <div className="content">
           <section className="left">
             <div className="panel source">
