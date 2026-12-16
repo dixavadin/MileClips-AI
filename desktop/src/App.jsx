@@ -66,6 +66,13 @@ export default function App() {
   const [introFile, setIntroFile] = useState(null);
   const [creditsFile, setCreditsFile] = useState(null);
   const [audioFile, setAudioFile] = useState(null);
+  const [audioTrackMuted, setAudioTrackMuted] = useState(false);
+  const [audioTrackOffset, setAudioTrackOffset] = useState(0);
+  const [audioTrackVolume, setAudioTrackVolume] = useState(0.18);
+  const captionDragRef = useRef(null);
+  const audioDragRef = useRef(null);
+  const autoPlayNextClipRef = useRef(false);
+  const totalTimelineDurationRef = useRef(1);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [projectEditsConfirmed, setProjectEditsConfirmed] = useState(false);
   const [confirmingEdits, setConfirmingEdits] = useState(false);
@@ -184,9 +191,9 @@ export default function App() {
   useEffect(() => {
     const video = previewVideoRef.current;
     const audio = previewAudioRef.current;
-    if (video && !audioPreviewUrl) video.volume = Math.max(0, Math.min(1, audioSettings.original_volume));
-    if (audio) audio.volume = Math.max(0, Math.min(1, audioSettings.music_volume));
-  }, [audioSettings, audioPreviewUrl, previewUrl]);
+    if (video) video.volume = Math.max(0, Math.min(1, audioSettings.original_volume));
+    if (audio) audio.volume = Math.max(0, Math.min(1, audioTrackVolume));
+  }, [audioSettings, audioTrackVolume, audioPreviewUrl, previewUrl]);
   useEffect(() => {
     const audio = previewAudioRef.current;
     const video = previewVideoRef.current;
@@ -400,7 +407,7 @@ export default function App() {
       }
       const response = await fetch(API + '/projects/' + job.id + '/render', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: 'cut', audio: !!audioFile })
+        body: JSON.stringify({ transition: 'cut', audio: !!audioFile, audio_offset: audioTrackOffset, audio_volume: audioTrackVolume, audio_muted: audioTrackMuted })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível iniciar a exportação.');
@@ -544,6 +551,42 @@ export default function App() {
     } else timelinePendingSeekRef.current = { clipName: item.clip.name, time: seekTo };
   };
 
+  const handleCaptionPointerDown = (event, segment, caption, index) => {
+    if (timelineTrackLocked) return;
+    event.stopPropagation();
+    captionDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index,
+      startX: event.clientX, start: Number(caption.start || 0), end: Number(caption.end || 0),
+      laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width,
+      duration: segment.duration, moved: false };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const handleCaptionPointerUp = (event, segment, caption, index) => {
+    const drag = captionDragRef.current;
+    if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
+    captionDragRef.current = null;
+    const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
+    if (Math.abs(delta) < 0.35) {
+      setPreviewClipIndex(segment.index); setCaptionIndex(index); setCaptionModalOpen(true); return;
+    }
+    const length = drag.end - drag.start;
+    const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+    const nextEnd = nextStart + length;
+    setCaptionDrafts(current => current.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item));
+    setCaptionTimelineByClip(current=>({...current,[segment.clip.name]:(current[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item)}));
+    setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
+    setCaptionStatus('Posição da legenda alterada. Use Salvar edição do corte para gravar.');
+  };
+  const handleAudioPointerDown = event => {
+    if (!audioFile) return;
+    audioDragRef.current = { x: event.clientX, offset: audioTrackOffset, width: event.currentTarget.getBoundingClientRect().width };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const handleAudioPointerUp = event => {
+    const drag = audioDragRef.current; if (!drag) return;
+    audioDragRef.current = null;
+    const delta = (event.clientX - drag.x) / Math.max(1,drag.width) * totalTimelineDurationRef.current;
+    setAudioTrackOffset(Math.max(0,Number((drag.offset+delta).toFixed(2))));
+  };
   const splitSelectedClip = async () => {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name || clipActionBusy) return;
@@ -587,7 +630,8 @@ export default function App() {
     const video = previewVideoRef.current, audio = previewAudioRef.current;
     if (!video || !audio || !audioPreviewUrl) return;
     const duration = Number(audio.duration || 0);
-    const target = Math.max(0, video.currentTime || 0);
+    const clipOffset = (job?.clips || []).slice(0, previewClipIndex).reduce((sum, clip) => sum + (clipStates[clip.name]?.deleted ? 0 : Number(clip.duration || 0)), 0);
+    const target = Math.max(0, clipOffset + (video.currentTime || 0) - audioTrackOffset);
     const syncedTime = duration > 0 ? target % duration : target;
     if (Math.abs(audio.currentTime - syncedTime) > 0.25) audio.currentTime = syncedTime;
   };
@@ -596,7 +640,7 @@ export default function App() {
     const video = previewVideoRef.current, audio = previewAudioRef.current;
     if (!video) return;
     if (video.paused) {
-      try { if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (video.currentTime || 0) % audio.duration : (video.currentTime || 0); await audio.play(); } await video.play(); setVideoPlaying(true); }
+      try { if (audio && audioPreviewUrl && !audioTrackMuted) { syncPreviewAudio(); await audio.play(); } await video.play(); setVideoPlaying(true); }
       catch (err) { setCaptionStatus('Não foi possível reproduzir o áudio: ' + (err.message || 'falha de reprodução')); }
     } else { video.pause(); audio?.pause(); setVideoPlaying(false); }
   };
@@ -998,15 +1042,15 @@ export default function App() {
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
                   previewUrl ? <>
-                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})` }} key={job.clips[previewClipIndex]?.name}
-                      src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled || !!audioPreviewUrl}
+                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})`, opacity: fadeIn > 0 && playheadTime < fadeIn ? Math.max(0,Math.min(1,playheadTime/fadeIn)) : fadeOut > 0 && playheadTime > duration - fadeOut ? Math.max(0,Math.min(1,(duration-playheadTime)/fadeOut)) : 1 }} key={job.clips[previewClipIndex]?.name}
+                      src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled}
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
                       onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (previewVideoRef.current?.currentTime || 0) % audio.duration : (previewVideoRef.current?.currentTime || 0); audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
                       onPause={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
-                      onEnded={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
-                      onLoadedMetadata={(event) => { const pending=timelinePendingSeekRef.current; const clipName=job?.clips?.[previewClipIndex]?.name; if(pending && pending.clipName===clipName){event.currentTarget.currentTime=Math.min(pending.time,Math.max(0,event.currentTarget.duration||pending.time));timelinePendingSeekRef.current=null;} setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
-                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop muted={!timelineAudioEnabled} />}
+                      onEnded={() => { const nextIndex = job?.clips?.findIndex((clip,index) => index > previewClipIndex && !clipStates[clip.name]?.deleted) ?? -1; if (nextIndex >= 0) { autoPlayNextClipRef.current = true; setPreviewClipIndex(nextIndex); setPlayheadTime(0); } else { setVideoPlaying(false); previewAudioRef.current?.pause(); } }}
+                      onLoadedMetadata={(event) => { const pending=timelinePendingSeekRef.current; const clipName=job?.clips?.[previewClipIndex]?.name; if(pending && pending.clipName===clipName){event.currentTarget.currentTime=Math.min(pending.time,Math.max(0,event.currentTarget.duration||pending.time));timelinePendingSeekRef.current=null;} setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); if(autoPlayNextClipRef.current){autoPlayNextClipRef.current=false;event.currentTarget.play().then(()=>{if(previewAudioRef.current && audioPreviewUrl && !audioTrackMuted) previewAudioRef.current.play().catch(()=>{});}).catch(()=>{});} }} />
+                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop muted={audioTrackMuted} onPlay={syncPreviewAudio} />}
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
@@ -1029,6 +1073,7 @@ export default function App() {
               {job?.clips?.length > 0 && (() => {
                 const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))})).filter(item=>!clipStates[item.clip.name]?.deleted);
                 const totalDuration = timelineClips.reduce((sum,item)=>sum+item.duration,0) || 0.1;
+                totalTimelineDurationRef.current = totalDuration;
                 let offset = 0;
                 const segments = timelineClips.map(item=>{const segment={...item,offset};offset+=item.duration;return segment;});
                 const activeSegment = segments.find(item=>item.index===previewClipIndex);
@@ -1077,11 +1122,22 @@ export default function App() {
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
-                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className="captionTimelineBlock" style={{left:left+'%',width:width+'%'}} title={caption.text} onClick={()=>{setPreviewClipIndex(segment.index);setCaptionIndex(index);setCaptionModalOpen(true);}}>{caption.text}</button>}))}
+                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className="captionTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste para mover; clique para editar texto e estilo" onPointerDown={event=>handleCaptionPointerDown(event,segment,caption,index)} onPointerUp={event=>handleCaptionPointerUp(event,segment,caption,index)}>{caption.text}</button>}))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
-                    <div className="timelineTrackRow audioTimelineRow"><div className="trackLabel"><AudioLines size={13}/><b>ÁUDIO</b></div><label className={'audioAssetLane '+(audioFile?'hasAsset':'')}><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/><AudioLines size={14}/><span>{audioFile?audioFile.name:'Adicionar música ou áudio local'}</span></label></div>
+                    <div className="timelineTrackRow audioTimelineRow">
+                      <div className="trackLabel"><div className="trackIcons">
+                        <button type="button" title="Importar áudio" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><Plus size={13}/></button>
+                        <button type="button" title={audioTrackMuted?'Ativar áudio':'Silenciar áudio'} onClick={()=>setAudioTrackMuted(v=>!v)}>{audioTrackMuted?<VolumeX size={12}/>:<Volume2 size={12}/>}</button>
+                      </div><b>ÁUDIO</b></div>
+                      <div className="trackLane audioLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
+                        <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>{setAudioFile(e.target.files?.[0]||null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}/>
+                        {audioFile ? <div className={'audioAssetLane hasAsset '+(audioTrackMuted?'audioMuted':'')} style={{left:(audioTrackOffset/totalDuration*100)+'%',width:Math.max(12,Math.min(100-audioTrackOffset/totalDuration*100,Math.min(100,audioFile.duration?audioFile.duration/totalDuration*100:45)))+'%'}} onPointerDown={handleAudioPointerDown} onPointerUp={handleAudioPointerUp} title="Arraste para ajustar o início da música"><AudioLines size={14}/><span>{audioFile.name}</span><small>↔ arraste</small></div> : <button type="button" className="audioImportPrompt" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><Plus size={14}/> Importar áudio</button>}
+                        <div className="audioLanePlayhead" style={{left:playPercent+'%'}}/>
+                      </div>
+                    </div>
+                    {audioFile && <div className="timelineScrubRow audioMixScrubRow"><label>VOLUME DA MÚSICA <input type="range" min="0" max="2" step="0.05" value={audioTrackVolume} onChange={e=>setAudioTrackVolume(Number(e.target.value))}/><b>{Math.round(audioTrackVolume*100)}%</b></label><label>INÍCIO DA MÚSICA <input type="range" min="0" max={Math.max(0,totalDuration)} step="0.1" value={Math.min(audioTrackOffset,totalDuration)} onChange={e=>setAudioTrackOffset(Number(e.target.value))}/><b>{audioTrackOffset.toFixed(1)}s</b></label></div>}
                     <div className="timelineScrubRow">
                       <label>IN <input type="range" min="0" max={Math.max(0,duration-5-Number(trimEnd||0))} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-5-Number(trimEnd||0)))} onChange={(e)=>{pushEditHistory();setTrimStart(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
                       <label>OUT <input type="range" min="0" max={Math.max(0,duration-5-Number(trimStart||0))} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-5-Number(trimStart||0)))} onChange={(e)=>{pushEditHistory();setTrimEnd(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
