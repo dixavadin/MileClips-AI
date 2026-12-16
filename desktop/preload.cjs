@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('mileclips', {
   getStartupStatus: () => ipcRenderer.invoke('mileclips:app:get-startup-status'),
   getBranding: () => ipcRenderer.invoke('mileclips:app:get-branding'),
   saveBranding: (branding) => ipcRenderer.invoke('mileclips:app:save-branding', branding),
+  openYoutubeLogin: (browser) => ipcRenderer.invoke('mileclips:youtube:open-login', browser),
   onStartupStatus: (callback) => {
     if (typeof callback !== 'function') return () => {};
     const listener = (_event, status) => callback(status);
