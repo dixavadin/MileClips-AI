@@ -139,6 +139,19 @@ function installIpc() {
     return saved;
   });
     handle('app:get-startup-status', async () => startupStatus);
+  handle('youtube:open-login', async (browser) => {
+    if (!['edge', 'chrome'].includes(browser)) throw new Error('Selecione Edge ou Chrome.');
+    const url = 'https://www.youtube.com/';
+    const executable = browser === 'edge' ? 'msedge.exe' : 'chrome.exe';
+    await new Promise((resolve, reject) => {
+      execFile(executable, [url], { windowsHide: true }, (error) => {
+        if (error && error.code !== 'ENOENT') reject(error);
+        else if (error) shell.openExternal(url).then(resolve, reject);
+        else resolve();
+      });
+    });
+    return { opened: true, browser };
+  });
   handle('clips:download', async (filename) => {
     if (typeof filename !== 'string' || !/^[a-f0-9]{12}_corte_[0-9]{2}\.mp4$/.test(filename)) {
       throw new Error('Nome de corte inválido.');
