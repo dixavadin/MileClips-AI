@@ -35,6 +35,10 @@ export default function App() {
   const [downloadBusy, setDownloadBusy] = useState('');
   const [downloadMessage, setDownloadMessage] = useState('');
   const [captionDrafts, setCaptionDrafts] = useState([]);
+  const [textOverlayDrafts, setTextOverlayDrafts] = useState([]);
+  const [textOverlayModalOpen, setTextOverlayModalOpen] = useState(false);
+  const [textOverlayIndex, setTextOverlayIndex] = useState(0);
+  const [textOverlayTimelineByClip, setTextOverlayTimelineByClip] = useState({});
   const [captionBusy, setCaptionBusy] = useState(false);
   const [captionStatus, setCaptionStatus] = useState('');
   const [captionModalOpen, setCaptionModalOpen] = useState(false);
@@ -77,6 +81,7 @@ export default function App() {
   const [audioTrackOffset, setAudioTrackOffset] = useState(0);
   const [audioTrackVolume, setAudioTrackVolume] = useState(0.18);
   const captionDragRef = useRef(null);
+  const textOverlayDragRef = useRef(null);
   const audioDragRef = useRef(null);
   const autoPlayNextClipRef = useRef(false);
   const totalTimelineDurationRef = useRef(1);
@@ -300,7 +305,7 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setTextOverlayDrafts(data.text_overlays || []); setTextOverlayTimelineByClip(current=>({...current,[clip.name]:data.text_overlays||[]})); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
@@ -313,13 +318,14 @@ export default function App() {
         const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions');
         if (!response.ok) return null;
         const data = await response.json();
-        return [clip.name, { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {}, subtitles: data.subtitles || [] }];
+        return [clip.name, { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {}, subtitles: data.subtitles || [], text_overlays: data.text_overlays || [] }];
       } catch { return null; }
     })).then((entries) => {
       if (!active) return;
       const valid=entries.filter(Boolean);
       setClipStates(current => ({...current,...Object.fromEntries(valid.map(([name,value])=>[name,{approved:value.approved,deleted:value.deleted,edit_settings:value.edit_settings}]))}));
       setCaptionTimelineByClip(Object.fromEntries(valid.map(([name,value])=>[name,value.subtitles])));
+      setTextOverlayTimelineByClip(Object.fromEntries(valid.map(([name,value])=>[name,value.text_overlays])));
       setTransitionByClip(Object.fromEntries(valid.map(([name,value])=>[name,value.edit_settings?.transition_after || 'cut'])));
     });
     return () => { active = false; };
@@ -712,17 +718,82 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings } })
+        body: JSON.stringify({ subtitles: captionDrafts, text_overlays: textOverlayDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings } })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
       setCaptionStatus(result.message || 'Corte atualizado.');
       setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut' } } }));
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
+      setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setPreviewUrl('');
       setPreviewVersion((version) => version + 1);
     } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
     finally { setCaptionBusy(false); }
+  };
+
+  const saveTextOverlays = async () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name || captionBusy) return;
+    setCaptionBusy(true);
+    try {
+      const endpoint = API + '/outputs/' + encodeURIComponent(clip.name) + '/captions';
+      const response = await fetch(endpoint, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text_overlays: textOverlayDrafts }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível salvar o texto livre.');
+      const verify = await fetch(endpoint, { cache: 'no-store' });
+      const saved = await verify.json();
+      if (!verify.ok || !Array.isArray(saved.text_overlays)) throw new Error('O backend não confirmou o salvamento do texto.');
+      setTextOverlayDrafts(saved.text_overlays);
+      setTextOverlayTimelineByClip(current=>({...current,[clip.name]:saved.text_overlays}));
+      setClipStates(current=>({...current,[clip.name]:{...(current[clip.name]||{}),approved:false}}));
+      setProjectEditsConfirmed(false);
+      setTextOverlayModalOpen(false);
+      setCaptionStatus(result.message || 'Texto livre salvo.');
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao salvar o texto livre.'); }
+    finally { setCaptionBusy(false); }
+  };
+
+  const addFreeText = () => {
+    const duration = Number(job?.clips?.[previewClipIndex]?.duration || 0);
+    const start = Math.max(0, Math.min(Math.max(0, duration - 0.5), Number(playheadTime || 0)));
+    const end = Math.min(duration, start + 3);
+    const next = { start, end: Math.max(start + 0.1, end), text: 'Seu texto aqui',
+      style: { font_size: 66, color: '#FFFFFF', font_family: 'Arial', position: 'center' } };
+    const updated = [...textOverlayDrafts, next];
+    setTextOverlayDrafts(updated);
+    setTextOverlayTimelineByClip(current=>({...current,[job.clips[previewClipIndex].name]:updated}));
+    setTextOverlayIndex(updated.length - 1);
+    setTextOverlayModalOpen(true);
+    setProjectEditsConfirmed(false);
+  };
+
+  const handleTextOverlayPointerDown = (event, segment, overlay, index) => {
+    if (timelineTrackLocked) return;
+    event.stopPropagation();
+    textOverlayDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index,
+      startX: event.clientX, start: Number(overlay.start || 0), end: Number(overlay.end || 0),
+      laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width,
+      duration: segment.duration };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const handleTextOverlayPointerUp = (event, segment, overlay, index) => {
+    const drag = textOverlayDragRef.current;
+    if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
+    textOverlayDragRef.current = null;
+    const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
+    if (Math.abs(delta) < 0.35) {
+      setPreviewClipIndex(segment.index); setTextOverlayIndex(index); setTextOverlayModalOpen(true); return;
+    }
+    const length = drag.end - drag.start;
+    const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+    const nextEnd = nextStart + length;
+    const updated = textOverlayDrafts.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
+    setTextOverlayDrafts(updated);
+    setTextOverlayTimelineByClip(current=>({...current,[segment.clip.name]:updated}));
+    setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
+    setCaptionStatus('Posição do texto alterada. Salve o texto livre para gravar.');
   };
 
   const saveCaptionCorrections = async () => {
@@ -785,6 +856,9 @@ export default function App() {
     setPreviewError('');
     setPlayheadTime(0);
     setCaptionDrafts([]);
+    setTextOverlayDrafts([]);
+    setTextOverlayTimelineByClip({});
+    setTextOverlayModalOpen(false);
     setCaptionStatus('');
     setCaptionModalOpen(false);
     setCaptionIndex(0);
@@ -1146,6 +1220,9 @@ export default function App() {
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
+                    {timelineTrackVisible && textOverlayDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
+                      <div className={'previewFreeTextOverlay previewFreeText-'+(item.style?.position||'center')} key={job.clips[previewClipIndex]?.name+'-free-text-'+index} style={{ fontSize: `${Math.max(12,Math.min(96,Number(item.style?.font_size||66)))*0.17}px`, color:item.style?.color||'#FFFFFF', fontFamily:item.style?.font_family||'Arial, sans-serif' }}>{item.text}</div>
+                    )}
                   </> : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
                 ) : (
                   <div className="phoneScreen">
@@ -1177,6 +1254,7 @@ export default function App() {
                   <div className="timelineToolbar">
                     <div className="timelineToolGroup">
                       <button type="button" title="Adicionar legenda" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Plus size={17}/></button>
+                      <button type="button" title="Adicionar texto livre à timeline" onClick={addFreeText}><span style={{fontSize:11,fontWeight:800}}>T+</span></button>
                       <span className="toolDivider"/>
                       <button type="button" className={timelineTool==='select'?'toolActive':''} title="Ferramenta de seleção" onClick={()=>setTimelineTool('select')}><MousePointer2 size={16}/></button>
                       <button type="button" className={timelineTool==='split'?'toolActive':''} title="Ferramenta de divisão: clique na posição desejada" onClick={()=>setTimelineTool('split')}><SplitIcon size={16}/></button>
@@ -1215,6 +1293,17 @@ export default function App() {
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className="captionTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste para mover; clique para editar texto e estilo" onPointerDown={event=>handleCaptionPointerDown(event,segment,caption,index)} onPointerUp={event=>handleCaptionPointerUp(event,segment,caption,index)}>{caption.text}</button>}))}
+                        <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
+                      </div>
+                    </div>
+                    <div className="timelineTrackRow">
+                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Adicionar texto livre" onClick={addFreeText}><Plus size={12}/></button></div><b>TEXTO</b></div>
+                      <div className="trackLane freeTextLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
+                        {timelineTrackVisible && segments.map(segment=>(textOverlayTimelineByClip[segment.clip.name]||[]).map((overlay,index)=>{
+                          const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
+                          const width=Math.max(0.8,((Number(overlay.end||0)-Number(overlay.start||0))/totalDuration)*100);
+                          return <button type="button" key={segment.clip.name+'-text-'+index} className="freeTextTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste para mover; clique para editar texto livre" onPointerDown={event=>handleTextOverlayPointerDown(event,segment,overlay,index)} onPointerUp={event=>handleTextOverlayPointerUp(event,segment,overlay,index)}>{overlay.text}</button>;
+                        }))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
@@ -1318,6 +1407,28 @@ export default function App() {
           <div className="captionModalHead"><div><span className="fieldLabel">GERAÇÃO MANUAL</span><h2 id="manualCutsTitle">Definir tempos dos cortes</h2><p>Informe início e fim no formato minutos:segundos.</p></div><button type="button" className="modalClose" onClick={()=>setManualModalOpen(false)} aria-label="Fechar">×</button></div>
           <div className="manualCutsList">{Array.from({length:Number(count)},(_,index)=><div className="manualCutRow" key={index}><b>Corte {index+1}</b><label>De <input value={manualCutRanges[index]?.start||''} placeholder="0:05" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,start:event.target.value}:item))}/></label><span>à</span><label>Até <input value={manualCutRanges[index]?.end||''} placeholder="0:46" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,end:event.target.value}:item))}/></label></div>)}</div>
           <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start();}}>Gerar cortes manuais</button></div>
+        </section>
+      </div>}
+      {textOverlayModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setTextOverlayModalOpen(false);}}>
+        <section className="captionModal" role="dialog" aria-modal="true" aria-labelledby="freeTextModalTitle">
+          <div className="captionModalHead"><div><span className="fieldLabel">TEXTO LIVRE</span><h2 id="freeTextModalTitle">Adicionar texto à timeline</h2><p>Texto independente das legendas. Será incorporado somente na exportação final.</p></div><button type="button" className="modalClose" onClick={()=>setTextOverlayModalOpen(false)} aria-label="Fechar">×</button></div>
+          {textOverlayDrafts[textOverlayIndex] && <>
+            <textarea className="captionModalInput" rows={3} value={textOverlayDrafts[textOverlayIndex].text} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,text:event.target.value}:item))} placeholder="Digite seu texto..." />
+            <div className="captionTimingControls">
+              <label>INÍCIO (s)<input type="number" min="0" max={Number(job?.clips?.[previewClipIndex]?.duration||0)} step="0.05" value={Number(textOverlayDrafts[textOverlayIndex].start||0)} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,start:Math.max(0,Math.min(Number(item.end||0)-0.05,Number(event.target.value)||0))}:item))}/></label>
+              <label>FIM (s)<input type="number" min={Number(textOverlayDrafts[textOverlayIndex].start||0)+0.05} max={Number(job?.clips?.[previewClipIndex]?.duration||0)} step="0.05" value={Number(textOverlayDrafts[textOverlayIndex].end||0)} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,end:Math.max(Number(item.start||0)+0.05,Math.min(Number(job?.clips?.[previewClipIndex]?.duration||0),Number(event.target.value)||0))}:item))}/></label>
+            </div>
+            <div className="captionStyleControls">
+              <label>Tamanho <input type="number" min="12" max="96" value={textOverlayDrafts[textOverlayIndex].style?.font_size||66} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,style:{...item.style,font_size:Math.max(12,Math.min(96,Number(event.target.value)||12))}}:item))}/></label>
+              <label>Cor <input type="color" value={textOverlayDrafts[textOverlayIndex].style?.color||'#FFFFFF'} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,style:{...item.style,color:event.target.value}}:item))}/></label>
+              <label>Posição <select value={textOverlayDrafts[textOverlayIndex].style?.position||'center'} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,style:{...item.style,position:event.target.value}}:item))}><option value="top">Superior</option><option value="center">Centro</option><option value="bottom">Inferior</option></select></label>
+            </div>
+            <div className="captionModalActions">
+              <button type="button" className="editSecondary" onClick={()=>{setTextOverlayDrafts(current=>current.filter((_,index)=>index!==textOverlayIndex));setTextOverlayModalOpen(false);setProjectEditsConfirmed(false);}}>Excluir</button>
+              <button type="button" className="editPrimary" disabled={captionBusy||!textOverlayDrafts[textOverlayIndex].text.trim()} onClick={saveTextOverlays}>{captionBusy?<Loader2 className="spin" size={15}/>:<CheckCircle2 size={15}/>} Salvar texto</button>
+              <button type="button" className="editSecondary" onClick={()=>setTextOverlayModalOpen(false)}>Fechar</button>
+            </div>
+          </>}
         </section>
       </div>}
       {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
