@@ -380,7 +380,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for item in items:
         text = item["text"].replace("{", "(").replace("}", ")").replace("\\", "").replace("\r", "").replace("\n", r"\N")
         style = item.get("style") or {}
-        font_size = max(12, min(96, int(style.get("font_size", 30) or 30)))
+        font_size = max(12, min(96, int(style.get("font_size", 66) or 30)))
         font_name = str(style.get("font_family", "Arial"))[:48].replace(",", "")
         color = str(style.get("color", "#FFFFFF"))
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color): color = "#FFFFFF"
@@ -1180,7 +1180,7 @@ def update_output_captions(filename: str, payload: dict):
         original = data["subtitles"][index]
         style = item.get("style", original.get("style", {}))
         if not isinstance(style, dict): raise HTTPException(400, "Estilo de legenda inválido.")
-        font_size = int(style.get("font_size", 30) or 30)
+        font_size = int(style.get("font_size", 66) or 30)
         color = str(style.get("color", "#FFFFFF"))
         font_family = str(style.get("font_family", "Arial"))[:48]
         if not 12 <= font_size <= 96: raise HTTPException(400, "O tamanho da fonte deve ficar entre 12 e 96.")
