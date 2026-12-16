@@ -32,7 +32,7 @@ export default function App() {
   const [captionStatus, setCaptionStatus] = useState('');
   const [captionModalOpen, setCaptionModalOpen] = useState(false);
   const [captionIndex, setCaptionIndex] = useState(0);
-  const [captionStyleDraft, setCaptionStyleDraft] = useState({ font_size: 30, color: '#FFFFFF', font_family: 'Arial' });
+  const [captionStyleDraft, setCaptionStyleDraft] = useState({ font_size: 66, color: '#FFFFFF', font_family: 'Arial' });
   const previewVideoRef = useRef(null);
   const previewAudioRef = useRef(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState('');
@@ -164,7 +164,7 @@ export default function App() {
   useEffect(() => {
     if (!captionModalOpen) return;
     const style = captionDrafts[captionIndex]?.style || {};
-    setCaptionStyleDraft({ font_size: Number(style.font_size || 30), color: style.color || '#FFFFFF', font_family: style.font_family || 'Arial' });
+    setCaptionStyleDraft({ font_size: Number(style.font_size || 66), color: style.color || '#FFFFFF', font_family: style.font_family || 'Arial' });
   }, [captionModalOpen, captionIndex]);
 
   useEffect(() => {
@@ -892,7 +892,7 @@ export default function App() {
                       onLoadedMetadata={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
                     {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop />}
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
-                      <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 30)))}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
+                      <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
                   </> : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
                 ) : (
