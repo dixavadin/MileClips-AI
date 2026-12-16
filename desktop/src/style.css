@@ -299,3 +299,19 @@
 }
 
 .captionStyleControls{display:grid;grid-template-columns:1fr 88px 1.2fr auto;gap:10px;align-items:end;margin:0 0 12px}.captionStyleControls>label{display:grid;gap:6px;color:#aeb8ce;font-size:10px}.captionStyleControls input,.captionStyleControls select{width:100%;height:35px;min-width:0;padding:0 8px;border:1px solid #39445f;border-radius:7px;background:#0a111e;color:#f2f4fb;font:inherit;font-size:11px}.captionStyleControls input[type=color]{padding:3px;cursor:pointer}.captionSizeControl{display:flex;gap:4px}.captionSizeControl button{width:29px;border:1px solid #39445f;border-radius:6px;background:#182236;color:#eee;cursor:pointer}.captionSizeControl input{text-align:center}.applyAllCaptionStyle{white-space:nowrap;min-height:35px}@media(max-width:600px){.captionStyleControls{grid-template-columns:1fr 80px}.applyAllCaptionStyle{grid-column:1/-1}}
+
+/* Timeline editing interactions */
+.videoClipBlock{touch-action:pan-y;user-select:none}
+.videoClipBlock:active{cursor:crosshair}
+.timelineRangeSelection{position:absolute;z-index:2;top:0;bottom:0;border-left:2px solid #ffe08a;border-right:2px solid #ffe08a;background:rgba(255,210,95,.25);box-shadow:0 0 0 1px rgba(255,210,95,.18);pointer-events:none}
+.timelineRangeSelection:before,.timelineRangeSelection:after{content:"";position:absolute;top:0;bottom:0;width:5px;background:#ffe08a}
+.timelineRangeSelection:before{left:-3px}.timelineRangeSelection:after{right:-3px}
+.fadeScrubRow{padding-top:9px;border-top:1px solid #ffffff12}
+.fadeScrubRow label{color:#d6b77a}
+.timelineEditActions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin:12px 0 2px 90px}
+.timelineEditActions>span{margin-right:auto;color:#e9ca83;font-size:10px;font-weight:700}
+.timelineEditActions button{min-height:34px}
+.timelineEditActions .editPrimary{background:linear-gradient(110deg,#187b63,#12624e);border-color:#299b7a}
+.transitionPicker{flex-wrap:wrap}
+.transitionPicker>span{font-weight:700;color:#d5dbea}
+@media(max-width:560px){.timelineEditActions{margin-left:0;justify-content:stretch}.timelineEditActions button{flex:1}.timelineEditActions>span{width:100%}}
