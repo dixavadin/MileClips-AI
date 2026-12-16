@@ -20,7 +20,7 @@ else:
 USER_DATA.mkdir(parents=True, exist_ok=True)
 YOUTUBE_COOKIES = USER_DATA / "youtube_cookies.txt"
 YOUTUBE_SETTINGS = USER_DATA / "youtube_settings.json"
-YOUTUBE_BROWSERS = {"edge", "chrome"}
+YOUTUBE_BROWSERS = {"edge", "chrome", "firefox"}
 
 
 def get_youtube_browser() -> str:
@@ -672,7 +672,7 @@ def youtube_browser_status():
 def save_youtube_browser(payload: dict):
     browser = str(payload.get("browser", "")).lower()
     if browser not in YOUTUBE_BROWSERS:
-        raise HTTPException(400, "Selecione Edge ou Chrome.")
+        raise HTTPException(400, "Selecione Edge, Chrome ou Firefox.")
     temporary = YOUTUBE_SETTINGS.with_suffix(".tmp")
     temporary.write_text(json.dumps({"browser": browser}), encoding="utf-8")
     temporary.replace(YOUTUBE_SETTINGS)
