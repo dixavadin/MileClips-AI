@@ -388,7 +388,7 @@ export default function App() {
       }
       const response = await fetch(API + '/projects/' + job.id + '/render', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: selectedTransition, audio: !!audioFile })
+        body: JSON.stringify({ transition: 'cut', audio: !!audioFile })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível iniciar a exportação.');
@@ -999,7 +999,8 @@ export default function App() {
                       <button type="button" title="Adicionar legenda" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Plus size={17}/></button>
                       <span className="toolDivider"/>
                       <button type="button" className={timelineTool==='select'?'toolActive':''} title="Ferramenta de seleção" onClick={()=>setTimelineTool('select')}><MousePointer2 size={16}/></button>
-                      <button type="button" className={timelineTool==='split'?'toolActive':''} title="Ferramenta de corte (seleciona o trecho)" onClick={()=>setTimelineTool('split')}><SplitIcon size={16}/></button>
+                      <button type="button" className={timelineTool==='split'?'toolActive':''} title="Ferramenta de divisão: clique na posição desejada" onClick={()=>setTimelineTool('split')}><SplitIcon size={16}/></button>
+                      <button type="button" title="Dividir clipe no cursor" disabled={clipActionBusy || playheadTime < 5 || playheadTime > duration - 5} onClick={splitSelectedClip}><Scissors size={16}/></button>
                       <span className="toolDivider"/>
                       <button type="button" title="Desfazer ajustes do corte" onClick={()=>{setTrimStart(0);setTrimEnd(0);setFadeIn(0);setFadeOut(0);}}><Undo2 size={16}/></button>
                       <button type="button" title="Refazer usando ajustes copiados" disabled={!copiedEditSettings} onClick={()=>{setTrimStart(copiedEditSettings.trim_start);setTrimEnd(copiedEditSettings.trim_end);setFadeIn(copiedEditSettings.fade_in);setFadeOut(copiedEditSettings.fade_out);}}><Redo2 size={16}/></button>
@@ -1023,13 +1024,13 @@ export default function App() {
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title={timelineTrackLocked?'Desbloquear faixa':'Bloquear faixa'} onClick={()=>setTimelineTrackLocked(v=>!v)}>{timelineTrackLocked?<Lock size={12}/>:<Lock size={12}/>}</button><button type="button" title={timelineTrackVisible?'Ocultar faixa':'Mostrar faixa'} onClick={()=>setTimelineTrackVisible(v=>!v)}>{timelineTrackVisible?<Eye size={12}/>:<EyeOff size={12}/>}</button><button type="button" title={timelineAudioEnabled?'Silenciar faixa':'Ativar áudio'} onClick={()=>setTimelineAudioEnabled(v=>!v)}>{timelineAudioEnabled?<Volume2 size={12}/>:<VolumeX size={12}/>}</button></div><b>VÍDEO</b></div>
                       <div className={'trackLane videoLane '+(!timelineTrackVisible?'trackHidden':'')} style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         {introFile && <span className="videoAssetBlock introBlock" title={introFile.name}><Clapperboard size={11}/> INTRO</span>}
-                        {segments.map((item,index)=><React.Fragment key={item.clip.name}><button type="button" key={item.clip.name} disabled={timelineTrackLocked} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onClick={()=>{setPreviewClipIndex(item.index);setPlayheadTime(0);}} title={'Selecionar corte '+(item.index+1)}><span className="filmstripFrames"><i/><i/><i/><i/><i/><i/></span><span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>{index < segments.length-1 && <button type="button" className="transitionInlineIcon" style={{left:(((item.offset+item.duration)/totalDuration)*100)+'%'}} title="Configurar transição neste ponto" onClick={()=>setShowTransitionPicker(v=>!v)}>◆</button>}</React.Fragment>)}
+                        {segments.map((item,index)=><React.Fragment key={item.clip.name}><button type="button" key={item.clip.name} disabled={timelineTrackLocked} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onPointerDown={event=>handleTimelinePointerDown(event,item)} onPointerUp={event=>handleTimelinePointerUp(event,item)} title="Clique para posicionar o cursor; arraste para selecionar o trecho"><span className="filmstripFrames"><i/><i/><i/><i/><i/><i/></span>{selectionRange?.clipName===item.clip.name && <span className="timelineRangeSelection" style={{left:(selectionRange.start/item.duration*100)+'%',width:((selectionRange.end-selectionRange.start)/item.duration*100)+'%'}}/>}<span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>{index < segments.length-1 && <button type="button" className="transitionInlineIcon" style={{left:(((item.offset+item.duration)/totalDuration)*100)+'%'}} title="Configurar transição neste ponto" onClick={()=>{setPreviewClipIndex(item.index);setShowTransitionPicker(true);}}>◆</button>}</React.Fragment>)}
                         {creditsFile && <span className="videoAssetBlock creditsBlock" title={creditsFile.name}><Clapperboard size={11}/> CRÉDITOS</span>}
                         <div className="timelinePlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
 
-                    {showTransitionPicker && <div className="transitionPicker"><span>Transição entre cenas</span><select value={selectedTransition} onChange={e=>setSelectedTransition(e.target.value)}>{transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}{!transitionOptions.length && <option value="cut">Corte seco</option>}</select></div>}
+                    {showTransitionPicker && <div className="transitionPicker"><span>Após {job.clips[previewClipIndex]?.name || 'corte selecionado'}</span><select value={transitionByClip[job.clips[previewClipIndex]?.name] || 'cut'} onChange={e=>{const clipName=job.clips[previewClipIndex]?.name;setTransitionByClip(current=>({...current,[clipName]:e.target.value}));setProjectEditsConfirmed(false);}}>{transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}{!transitionOptions.length && <option value="cut">Corte seco</option>}</select><button type="button" className="editSecondary" onClick={saveClipEdits} disabled={captionBusy}>Salvar transição</button></div>}
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
@@ -1039,11 +1040,20 @@ export default function App() {
                     </div>
                     <div className="timelineTrackRow audioTimelineRow"><div className="trackLabel"><AudioLines size={13}/><b>ÁUDIO</b></div><label className={'audioAssetLane '+(audioFile?'hasAsset':'')}><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/><AudioLines size={14}/><span>{audioFile?audioFile.name:'Adicionar música ou áudio local'}</span></label></div>
                     <div className="timelineScrubRow">
-                      <label>IN <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimStart(e.target.value)}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
-                      <label>OUT <input type="range" min="0" max={Math.max(0,duration-0.1)} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-0.1))} onChange={(e)=>setTrimEnd(e.target.value)}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
+                      <label>IN <input type="range" min="0" max={Math.max(0,duration-5-Number(trimEnd||0))} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-5-Number(trimEnd||0)))} onChange={(e)=>{setTrimStart(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
+                      <label>OUT <input type="range" min="0" max={Math.max(0,duration-5-Number(trimStart||0))} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-5-Number(trimStart||0)))} onChange={(e)=>{setTrimEnd(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
+                    </div>
+                    <div className="timelineScrubRow fadeScrubRow">
+                      <label>FADE IN <input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
+                      <label>FADE OUT <input type="range" min="0" max="5" step="0.1" value={fadeOut} onChange={e=>{setFadeOut(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeOut).toFixed(1)}s</b></label>
+                    </div>
+                    <div className="timelineEditActions">
+                      {selectionRange && <span>Seleção: {selectionRange.start.toFixed(1)}s – {selectionRange.end.toFixed(1)}s</span>}
+                      <button type="button" className="editSecondary" onClick={()=>{setTrimStart(0);setTrimEnd(0);setFadeIn(0);setFadeOut(0);setSelectionRange(null);}}>Limpar ajustes</button>
+                      <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} Salvar edição do corte</button>
                     </div>
                   </div>
-                  <div className="timelineHint">Use a barra de ferramentas para selecionar, cortar visualmente, ajustar zoom e controlar as faixas. Os blocos verdes são as legendas.</div>
+                  <div className="timelineHint">Clique no clipe para posicionar o cursor. Na ferramenta Seleção, arraste sobre o clipe para marcar o trecho que deseja manter. Na ferramenta Divisão, posicione o cursor e use o botão de tesoura para criar dois clipes. Salve cada corte antes de confirmar o projeto.</div>
                   {job?.clips?.length > 0 && finalStatus.status !== 'completed' && <div className="timelineFooterActions">
                     <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || confirmingEdits || finalBusy || !job.clips.some(clip=>!clipStates[clip.name]?.deleted)} onClick={confirmProjectEdits}><CheckCircle2 size={16}/> {confirmingEdits?'CONFIRMANDO...':projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
                   </div>}
