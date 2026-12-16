@@ -891,7 +891,7 @@ export default function App() {
                       onEnded={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
                       onLoadedMetadata={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
                     {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop />}
-                    {captions && timelineTrackVisible && (captionTimelineByClip[job.clips[previewClipIndex]?.name] || []).filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
+                    {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 30)))}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
                   </> : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
