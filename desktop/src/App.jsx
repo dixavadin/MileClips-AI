@@ -182,6 +182,12 @@ export default function App() {
   }, [audioFile]);
 
   useEffect(() => {
+    const video = previewVideoRef.current;
+    const audio = previewAudioRef.current;
+    if (video && !audioPreviewUrl) video.volume = Math.max(0, Math.min(1, audioSettings.original_volume));
+    if (audio) audio.volume = Math.max(0, Math.min(1, audioSettings.music_volume));
+  }, [audioSettings, audioPreviewUrl, previewUrl]);
+  useEffect(() => {
     const audio = previewAudioRef.current;
     const video = previewVideoRef.current;
     if (!audio || !video || !audioPreviewUrl) return;
@@ -992,7 +998,7 @@ export default function App() {
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
                   previewUrl ? <>
-                    <video ref={previewVideoRef} className="previewVideo" key={job.clips[previewClipIndex]?.name}
+                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})` }} key={job.clips[previewClipIndex]?.name}
                       src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled || !!audioPreviewUrl}
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
