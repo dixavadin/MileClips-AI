@@ -50,6 +50,9 @@ export default function App() {
   const [fadeOut, setFadeOut] = useState(0);
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
+  const [selectionRange, setSelectionRange] = useState(null);
+  const timelineDragRef = useRef(null);
+  const [transitionByClip, setTransitionByClip] = useState({});
   const [copiedEditSettings, setCopiedEditSettings] = useState(null);
   const [aiEditInstruction, setAiEditInstruction] = useState('');
   const [aiEditBusy, setAiEditBusy] = useState(false);
@@ -244,6 +247,7 @@ export default function App() {
       const valid=entries.filter(Boolean);
       setClipStates(current => ({...current,...Object.fromEntries(valid.map(([name,value])=>[name,{approved:value.approved,deleted:value.deleted,edit_settings:value.edit_settings}]))}));
       setCaptionTimelineByClip(Object.fromEntries(valid.map(([name,value])=>[name,value.subtitles])));
+      setTransitionByClip(Object.fromEntries(valid.map(([name,value])=>[name,value.edit_settings?.transition_after || 'cut'])));
     });
     return () => { active = false; };
   }, [job?.status, job?.clips]);
@@ -462,6 +466,71 @@ export default function App() {
     finally { setAiEditBusy(false); }
   };
 
+  const handleTimelinePointerDown = (event, item) => {
+    if (timelineTrackLocked) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    timelineDragRef.current = { clipIndex: item.index, clipName: item.clip.name,
+      duration: item.duration, startX: event.clientX, boundsLeft: bounds.left, width: bounds.width };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+
+  const handleTimelinePointerUp = (event, item) => {
+    const drag = timelineDragRef.current;
+    if (!drag || drag.clipName !== item.clip.name) return;
+    timelineDragRef.current = null;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const ratioAt = x => Math.max(0, Math.min(1, (x - bounds.left) / Math.max(1, bounds.width)));
+    const first = ratioAt(drag.startX), last = ratioAt(event.clientX);
+    setPreviewClipIndex(item.index);
+    if (timelineTool === 'select' && Math.abs(event.clientX - drag.startX) > 5) {
+      const start = Math.min(first, last) * item.duration;
+      const end = Math.max(first, last) * item.duration;
+      if (end - start >= 0.3) {
+        setSelectionRange({ clipName: item.clip.name, start, end });
+        setTrimStart(Number(start.toFixed(2)));
+        setTrimEnd(Number((item.duration - end).toFixed(2)));
+        setPlayheadTime(start);
+        if (previewVideoRef.current) previewVideoRef.current.currentTime = start;
+        setProjectEditsConfirmed(false);
+        setCaptionStatus('Trecho selecionado. Salve as alterações para aplicar o recorte.');
+        return;
+      }
+    }
+    const seekTo = ratioAt(event.clientX) * item.duration;
+    setPlayheadTime(seekTo);
+    if (previewVideoRef.current) previewVideoRef.current.currentTime = seekTo;
+  };
+
+  const splitSelectedClip = async () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name || clipActionBusy) return;
+    const splitAt = Number(playheadTime || 0);
+    setClipActionBusy(true);
+    setCaptionStatus('Dividindo o corte no ponto selecionado...');
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/split', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ split_at: splitAt })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível dividir o corte.');
+      const projectResponse = await fetch(API + '/projects/' + job.id);
+      const project = await projectResponse.json();
+      if (!projectResponse.ok) throw new Error(project.detail || 'Corte dividido, mas não foi possível atualizar a timeline.');
+      setJob(project);
+      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), deleted: true, approved: false },
+        ...Object.fromEntries((result.clips || []).map(name => [name, { approved: false, deleted: false, edit_settings: {} }])) }));
+      const firstNewIndex = project.clips.findIndex(item => item.name === result.clips?.[0]);
+      setPreviewClipIndex(Math.max(0, firstNewIndex));
+      setSelectionRange(null);
+      setTrimStart(0); setTrimEnd(0); setFadeIn(0); setFadeOut(0);
+      setProjectEditsConfirmed(false); setFinalStatus({ status: 'not_started' });
+      setPreviewVersion(value => value + 1);
+      setCaptionStatus(result.message || 'Corte dividido com sucesso.');
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao dividir o corte.'); }
+    finally { setClipActionBusy(false); }
+  };
+
   const seekPreview = (event) => {
     const video = previewVideoRef.current;
     if (!video) return;
@@ -502,11 +571,13 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd) } })
+        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut' } })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
       setCaptionStatus(result.message || 'Corte atualizado.');
+      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut' } } }));
+      setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setPreviewUrl('');
       setPreviewVersion((version) => version + 1);
     } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
