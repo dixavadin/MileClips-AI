@@ -446,7 +446,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     if has_music:
         command += ["-stream_loop", "-1", "-i", str(music)]
     filters = [video_filter]
-    has_source_audio = bool(info.get("has_audio"))
+    has_source_audio = bool(info.get("has_audio")) and not bool(edit_settings.get("mute_original_audio", False))
     if has_music and has_source_audio:
         audio_graph = (
             f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume=1.0[a0];"
@@ -1180,7 +1180,8 @@ def update_output_captions(filename: str, payload: dict):
             raise HTTPException(400, "Transição individual inválida.")
         data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out,
                                  "trim_start": trim_start, "trim_end": trim_end,
-                                 "transition_after": transition_after}
+                                 "transition_after": transition_after,
+                                 "mute_original_audio": bool(settings.get("mute_original_audio", False))}
     if "subtitles" not in payload:
         metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
