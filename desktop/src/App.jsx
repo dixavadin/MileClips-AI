@@ -14,6 +14,9 @@ export default function App() {
   const [youtubeCookiesStatus, setYoutubeCookiesStatus] = useState('Verificando autenticação opcional...');
   const [youtubeCookiesBusy, setYoutubeCookiesBusy] = useState(false);
   const [count, setCount] = useState(5);
+  const [generationMode, setGenerationMode] = useState('automatic');
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [manualCutRanges, setManualCutRanges] = useState(Array.from({length:10},(_,i)=>({start:i===0?'0:05':i===1?'3:03':'',end:i===0?'0:46':i===1?'3:41':''})));
   const [language, setLanguage] = useState('pt');
   const [captions, setCaptions] = useState(true);
   const [blurBackground, setBlurBackground] = useState(true);
@@ -757,7 +760,7 @@ export default function App() {
     autoSelectionJob.current = null;
   };
 
-  const start = async () => {
+  const start = async (mode = generationMode) => {
     setError('');
     setBusy(true);
     setJob(null);
@@ -788,7 +791,7 @@ export default function App() {
           clips: Number(count),
           captions: captions,
           face_tracking: blurBackground,
-          music: music,
+          music: false,
           language: language
         })
       });
@@ -817,6 +820,16 @@ export default function App() {
         const transcriptResponse = await fetch(API + '/jobs/' + job.id + '/transcript');
         if (!transcriptResponse.ok) throw new Error(await transcriptResponse.text());
         const transcriptData = await transcriptResponse.json();
+        if (generationMode === 'manual') {
+          const toSeconds = value => { const parts=String(value||'').trim().split(':').map(Number); return parts.length===2 && parts.every(part=>Number.isFinite(part)&&part>=0) ? parts[0]*60+parts[1] : NaN; };
+          const clips=manualCutRanges.slice(0,Number(count)).map(range=>({start:toSeconds(range.start),end:toSeconds(range.end)}));
+          if(clips.length!==Number(count)||clips.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end-item.start<5)) throw new Error('Preencha início e fim válidos para todos os cortes (mínimo de 5 segundos).');
+          for(let i=0;i<clips.length;i++) for(let j=i+1;j<clips.length;j++) if(clips[i].start<clips[j].end&&clips[j].start<clips[i].end) throw new Error('Os intervalos dos cortes não podem se sobrepor.');
+          const manualResponse=await fetch(API+'/jobs/'+job.id+'/finalize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clips})});
+          if(!manualResponse.ok) throw new Error(await manualResponse.text());
+          setJob(current=>({...current,status:'rendering',progress:45,message:'Intervalos manuais definidos. Renderizando cortes...'}));
+          return;
+        }
         const result = await window.mileclips.chatgpt.analyzeTranscript({
           transcript: transcriptData.transcript || [],
           requestedCount: Number(count),
@@ -999,7 +1012,7 @@ export default function App() {
               <div className="twoFields">
                 <label><span className="fieldLabel">QUANTIDADE DE CORTES</span>
                   <select value={count} onChange={(event) => setCount(Number(event.target.value))}>
-                    {[3, 5, 8, 10, 15, 20].map((value) => <option key={value} value={value}>{value}</option>)}
+                    {Array.from({length:10},(_,index)=>index+1).map((value) => <option key={value} value={value}>{value}</option>)}
                   </select>
                 </label>
                 <label><span className="fieldLabel">IDIOMA</span>
@@ -1020,15 +1033,20 @@ export default function App() {
               <div className="toggles">
                 <Toggle icon={<Subtitles />} title="Legendas inteligentes" desc="Transcrição e legendas sincronizadas" value={captions} set={setCaptions} />
                 <Toggle icon={<ScanFace />} title="Fundo desfocado" desc="Preenche o formato 9:16 sem cortar a imagem original" value={blurBackground} set={setBlurBackground} />
-                <Toggle icon={<Music2 />} title="Trilha sonora" desc="Usa uma faixa local em assets/music" value={music} set={setMusic} />
               </div>
             </div>
 
-            <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady} onClick={start}>
-              {busy || job?.status === 'processing' ? <Loader2 className="spin" /> : <Zap size={19} />}
-              {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'GERAR MEUS CORTES'}
-              <span>→</span>
-            </button>
+            <div className="generateGroup">
+              <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady} onClick={()=>generationMode==='manual'?setManualModalOpen(true):start('automatic')}>
+                {busy || job?.status === 'processing' ? <Loader2 className="spin" /> : <Zap size={19} />}
+                {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'Gerar Cortes'}
+                <span>→</span>
+              </button>
+              <div className="generationModeChoices">
+                <button type="button" className={generationMode==='manual'?'selected':''} disabled={busy} onClick={()=>{setGenerationMode('manual');setManualModalOpen(true);}}>Manual</button>
+                <button type="button" className={generationMode==='automatic'?'selected':''} disabled={busy} onClick={()=>{setGenerationMode('automatic');setManualModalOpen(false);start('automatic');}}>Automático</button>
+              </div>
+            </div>
             {!engineReady && <p className="apiError">{health?.status === "offline" ? "Backend local não respondeu. Feche e abra pelo atalho MileClips AI." : health?.missing?.length ? "Dependência ausente: " + health.missing.join(" e ") + ". Instale-a ou configure o PATH e reinicie o aplicativo." : "Aguardando a confirmação do backend local."}</p>}
             {error && <p className="error">{error}</p>}
           </section>
@@ -1221,6 +1239,13 @@ export default function App() {
           </section>
         </div>} 
 
+      {manualModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setManualModalOpen(false);}}>
+        <section className="captionModal manualCutsModal" role="dialog" aria-modal="true" aria-labelledby="manualCutsTitle">
+          <div className="captionModalHead"><div><span className="fieldLabel">GERAÇÃO MANUAL</span><h2 id="manualCutsTitle">Definir tempos dos cortes</h2><p>Informe início e fim no formato minutos:segundos.</p></div><button type="button" className="modalClose" onClick={()=>setManualModalOpen(false)} aria-label="Fechar">×</button></div>
+          <div className="manualCutsList">{Array.from({length:Number(count)},(_,index)=><div className="manualCutRow" key={index}><b>Corte {index+1}</b><label>De <input value={manualCutRanges[index]?.start||''} placeholder="0:05" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,start:event.target.value}:item))}/></label><span>à</span><label>Até <input value={manualCutRanges[index]?.end||''} placeholder="0:46" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,end:event.target.value}:item))}/></label></div>)}</div>
+          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start('manual');}}>Gerar cortes manuais</button></div>
+        </section>
+      </div>}
       {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
         <section className="captionModal" role="dialog" aria-modal="true" aria-labelledby="captionModalTitle">
           <div className="captionModalHead"><div><span className="fieldLabel">REVISÃO DE TEXTO</span><h2 id="captionModalTitle">Editar legendas</h2><p>Revise cada trecho mantendo a sincronização original. Salvar não renderiza o vídeo.</p></div><button type="button" className="modalClose" onClick={() => setCaptionModalOpen(false)} aria-label="Fechar">×</button></div>
