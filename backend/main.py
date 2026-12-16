@@ -19,6 +19,17 @@ else:
     USER_DATA = Path.home() / ".config" / "MileClips AI"
 USER_DATA.mkdir(parents=True, exist_ok=True)
 YOUTUBE_COOKIES = USER_DATA / "youtube_cookies.txt"
+YOUTUBE_SETTINGS = USER_DATA / "youtube_settings.json"
+YOUTUBE_BROWSERS = {"edge", "chrome"}
+
+
+def get_youtube_browser() -> str:
+    try:
+        settings = json.loads(YOUTUBE_SETTINGS.read_text(encoding="utf-8"))
+        browser = str(settings.get("browser", "edge")).lower()
+        return browser if browser in YOUTUBE_BROWSERS else "edge"
+    except (OSError, ValueError, TypeError):
+        return "edge"
 for folder in (OUTPUT, INPUTS, MUSIC):
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -100,6 +111,9 @@ def download_source(url: str, jobdir: Path) -> Path:
     ]
     if YOUTUBE_COOKIES.is_file():
         command += ["--cookies", str(YOUTUBE_COOKIES)]
+    else:
+        # Reutiliza a sessão local do navegador; o yt-dlp lê os cookies no próprio computador.
+        command += ["--cookies-from-browser", get_youtube_browser()]
     command.append(url)
     run(command, timeout=7200)
     found = [p for p in jobdir.glob("source.*") if p.suffix.lower() in (".mp4", ".mkv", ".webm", ".mov")]
@@ -614,6 +628,22 @@ def health():
 @app.get("/music")
 def music_list():
     return {"tracks": [path.name for path in MUSIC.iterdir() if path.suffix.lower() in (".mp3", ".wav", ".m4a")]}
+
+
+@app.get("/settings/youtube-browser")
+def youtube_browser_status():
+    return {"browser": get_youtube_browser(), "message": "Sessão do navegador selecionada para autenticação."}
+
+
+@app.post("/settings/youtube-browser")
+def save_youtube_browser(payload: dict):
+    browser = str(payload.get("browser", "")).lower()
+    if browser not in YOUTUBE_BROWSERS:
+        raise HTTPException(400, "Selecione Edge ou Chrome.")
+    temporary = YOUTUBE_SETTINGS.with_suffix(".tmp")
+    temporary.write_text(json.dumps({"browser": browser}), encoding="utf-8")
+    temporary.replace(YOUTUBE_SETTINGS)
+    return {"browser": browser, "message": f"Navegador selecionado: {browser.title()}."}
 
 
 @app.get("/settings/youtube-cookies")
