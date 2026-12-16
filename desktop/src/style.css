@@ -297,3 +297,5 @@
   pointer-events: none;
   text-shadow: 0 1px 2px rgba(0,0,0,.7);
 }
+
+.captionStyleControls{display:grid;grid-template-columns:1fr 88px 1.2fr auto;gap:10px;align-items:end;margin:0 0 12px}.captionStyleControls>label{display:grid;gap:6px;color:#aeb8ce;font-size:10px}.captionStyleControls input,.captionStyleControls select{width:100%;height:35px;min-width:0;padding:0 8px;border:1px solid #39445f;border-radius:7px;background:#0a111e;color:#f2f4fb;font:inherit;font-size:11px}.captionStyleControls input[type=color]{padding:3px;cursor:pointer}.captionSizeControl{display:flex;gap:4px}.captionSizeControl button{width:29px;border:1px solid #39445f;border-radius:6px;background:#182236;color:#eee;cursor:pointer}.captionSizeControl input{text-align:center}.applyAllCaptionStyle{white-space:nowrap;min-height:35px}@media(max-width:600px){.captionStyleControls{grid-template-columns:1fr 80px}.applyAllCaptionStyle{grid-column:1/-1}}
