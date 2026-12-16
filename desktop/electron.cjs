@@ -142,11 +142,26 @@ function installIpc() {
   handle('youtube:open-login', async (browser) => {
     if (!['edge', 'chrome'].includes(browser)) throw new Error('Selecione Edge ou Chrome.');
     const url = 'https://www.youtube.com/';
-    const executable = browser === 'edge' ? 'msedge.exe' : 'chrome.exe';
+    const roots = [
+      process.env.LOCALAPPDATA,
+      process.env.ProgramFiles,
+      process.env['ProgramFiles(x86)']
+    ].filter(Boolean);
+    const relative = browser === 'edge'
+      ? path.join('Microsoft', 'Edge', 'Application', 'msedge.exe')
+      : path.join('Google', 'Chrome', 'Application', 'chrome.exe');
+    const candidates = roots.map((root) => path.join(root, relative));
+    let executable = '';
+    for (const candidate of candidates) {
+      try { await fs.access(candidate); executable = candidate; break; } catch {}
+    }
+    if (!executable) {
+      throw new Error((browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome') +
+        ' não foi encontrado nos caminhos padrão deste Windows. Instale o navegador ou escolha o outro.');
+    }
     await new Promise((resolve, reject) => {
       execFile(executable, [url], { windowsHide: true }, (error) => {
-        if (error && error.code !== 'ENOENT') reject(error);
-        else if (error) shell.openExternal(url).then(resolve, reject);
+        if (error) reject(error);
         else resolve();
       });
     });
