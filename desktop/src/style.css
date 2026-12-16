@@ -364,3 +364,9 @@
 .manualCutRow label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: rgba(255,255,255,.7); }
 .manualCutRow input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,.15); border-radius: 7px; padding: 9px 10px; background: rgba(0,0,0,.2); color: inherit; font: inherit; }
 @media (max-width: 520px) { .manualCutRow { grid-template-columns: 1fr 1fr; } .manualCutRow > b { grid-column: 1 / -1; } .manualCutRow > span { display: none; } }
+
+.freeTextLane{height:34px;background:#171b22}
+.freeTextTimelineBlock{position:absolute;top:4px;height:26px;overflow:hidden;padding:4px 7px;border:1px solid #9b783b;border-radius:3px;background:linear-gradient(110deg,#76501f,#9a6a2d);color:#fff1d5;text-align:left;text-overflow:ellipsis;white-space:nowrap;font-size:8px;cursor:grab;touch-action:none}
+.freeTextTimelineBlock:active{cursor:grabbing}
+.previewFreeTextOverlay{position:absolute;z-index:5;left:50%;max-width:92%;transform:translate(-50%,-50%);padding:3px 7px;text-align:center;font-weight:800;line-height:1.25;white-space:pre-wrap;overflow-wrap:anywhere;text-shadow:0 2px 5px #000,0 0 2px #000;pointer-events:none}
+.previewFreeText-top{top:18%}.previewFreeText-center{top:50%}.previewFreeText-bottom{top:82%}
