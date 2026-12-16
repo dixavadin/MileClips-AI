@@ -808,7 +808,7 @@ export default function App() {
   useEffect(() => {
     if (job?.status !== 'review_required' || !job?.id) return;
     if (autoSelectionJob.current === job.id) return;
-    if (!gptAccess.available || !window.mileclips?.chatgpt) return;
+    if (generationMode !== 'manual' && (!gptAccess.available || !window.mileclips?.chatgpt)) return;
 
     autoSelectionJob.current = job.id;
     let active = true;
