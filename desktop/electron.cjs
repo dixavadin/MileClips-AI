@@ -140,27 +140,29 @@ function installIpc() {
   });
     handle('app:get-startup-status', async () => startupStatus);
   handle('youtube:open-login', async (browser) => {
-    if (!['edge', 'chrome'].includes(browser)) throw new Error('Selecione Edge ou Chrome.');
+    if (!['edge', 'chrome', 'firefox'].includes(browser)) throw new Error('Selecione Edge, Chrome ou Firefox.');
     const url = 'https://www.youtube.com/';
     const roots = [
       process.env.LOCALAPPDATA,
       process.env.ProgramFiles,
       process.env['ProgramFiles(x86)']
     ].filter(Boolean);
-    const relative = browser === 'edge'
-      ? path.join('Microsoft', 'Edge', 'Application', 'msedge.exe')
-      : path.join('Google', 'Chrome', 'Application', 'chrome.exe');
-    const candidates = roots.map((root) => path.join(root, relative));
+    const relatives = browser === 'edge'
+      ? [path.join('Microsoft', 'Edge', 'Application', 'msedge.exe')]
+      : browser === 'chrome'
+        ? [path.join('Google', 'Chrome', 'Application', 'chrome.exe')]
+        : [path.join('Mozilla Firefox', 'firefox.exe'), path.join('Mozilla', 'Firefox', 'firefox.exe')];
+    const candidates = roots.flatMap((root) => relatives.map((relative) => path.join(root, relative)));
     let executable = '';
     for (const candidate of candidates) {
       try { await fs.access(candidate); executable = candidate; break; } catch {}
     }
     if (!executable) {
-      throw new Error((browser === 'edge' ? 'Microsoft Edge' : 'Google Chrome') +
-        ' não foi encontrado nos caminhos padrão deste Windows. Instale o navegador ou escolha o outro.');
+      throw new Error(({ edge: 'Microsoft Edge', chrome: 'Google Chrome', firefox: 'Mozilla Firefox' }[browser]) +
+        ' não foi encontrado nos caminhos padrão deste Windows. Instale o navegador ou escolha outro.');
     }
     await new Promise((resolve, reject) => {
-      execFile(executable, ['--disable-features=LockProfileCookieDatabase', url], { windowsHide: true }, (error) => {
+      execFile(executable, browser === 'firefox' ? [url] : ['--disable-features=LockProfileCookieDatabase', url], { windowsHide: true }, (error) => {
         if (error) reject(error);
         else resolve();
       });
