@@ -1236,11 +1236,13 @@ def split_output_clip(filename: str, payload: dict):
     if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
         raise HTTPException(400, "Vídeo original deste corte não está disponível.")
     start, end = float(base_clip["start"]), float(base_clip["end"])
+    edit_settings = data.get("edit_settings", {})
+    visible_start = start + float(edit_settings.get("trim_start", 0) or 0)
+    visible_end = end - float(edit_settings.get("trim_end", 0) or 0)
     split_at = float(payload.get("split_at", 0) or 0)
-    clip_duration = end - start
-    if split_at < 5 or clip_duration - split_at < 5:
-        raise HTTPException(400, "O ponto de divisão precisa deixar pelo menos 5 segundos em cada parte.")
     absolute_split = start + split_at
+    if absolute_split < visible_start + 5 or absolute_split > visible_end - 5:
+        raise HTTPException(400, "O ponto de divisão precisa deixar pelo menos 5 segundos em cada parte visível.")
     job_id = str(data.get("job_id", ""))
     if not re.fullmatch(r"[a-f0-9]{12}", job_id):
         raise HTTPException(400, "Projeto inválido.")
@@ -1248,7 +1250,7 @@ def split_output_clip(filename: str, payload: dict):
                 if (match := re.search(r"_corte_(\d+)\.captions\.json$", path.name))]
     next_index = max(existing, default=0) + 1
     original_subtitles = data.get("subtitles", [])
-    parts = [(start, absolute_split), (absolute_split, end)]
+    parts = [(visible_start, absolute_split), (absolute_split, visible_end)]
     new_names = []
     for part_index, (part_start, part_end) in enumerate(parts):
         clip_number = next_index + part_index
