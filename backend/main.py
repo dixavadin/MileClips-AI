@@ -394,9 +394,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
                 transcript: list, music: Optional[Path], blur_background: bool,
                 edit_settings: Optional[dict] = None):
-    start, end = clip["start"], clip["end"]
-    width, height = info["width"], info["height"]
-    # Never crop the original image. Optional blurred fill uses a duplicate behind it.
+    start, end = float(clip["start"]), float(clip["end"])
+    clip_duration = max(0.1, end - start)
     if blur_background:
         video_graph = (
             "[0:v]split=2[bg][fg];"
@@ -412,7 +411,9 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         )
     caption_cues = make_caption_cues(transcript)
     clip_subtitles = [
-        {"start": max(0, item["start"] - start), "end": min(end - start, item["end"] - start), "text": item["text"]}
+        {"start": max(0, item["start"] - start),
+         "end": min(clip_duration, item["end"] - start),
+         "text": item["text"], "style": item.get("style", {})}
         for item in caption_cues if item["start"] < end and item["end"] > start
     ]
     if captions and clip_subtitles:
@@ -420,57 +421,62 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         make_ass(ass_path, clip_subtitles)
         escaped = ass_path.as_posix().replace(":", r"\:")
         video_graph += f",ass='{escaped}'"
-    clip_duration = max(0.1, end - start)
-    command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
-    if music and music.exists():
-        command += ["-stream_loop", "-1", "-i", str(music)]
-    command += ["-t", str(clip_duration),
-                "-filter_complex", video_graph + "[v];"]
+
     edit_settings = edit_settings or {}
     fade_in = max(0.0, min(10.0, float(edit_settings.get("fade_in", 0) or 0)))
     fade_out = max(0.0, min(10.0, float(edit_settings.get("fade_out", 0) or 0)))
-    if fade_in or fade_out:
-        fade_filters = []
-        if fade_in:
-            fade_filters.append(f"fade=t=in:st=0:d={min(fade_in, clip_duration):.3f}")
-        if fade_out:
-            fade_filters.append(
-                f"fade=t=out:st={max(0.0, clip_duration - fade_out):.3f}:d={min(fade_out, clip_duration):.3f}"
-            )
-        command[command.index("-filter_complex") + 1] = (
-            command[command.index("-filter_complex") + 1].replace("[v];", ",".join(fade_filters) + "[v];")
-        )
-    if music and music.exists() and info.get("has_audio"):
-        command[-1] += (
-            f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
-            "asetpts=PTS-STARTPTS,volume=1.0[a0];"
+    transition_durations = {"cut": 0.0, "fade": 0.6, "soft": 1.2}
+    fade_in = max(fade_in, transition_durations.get(edit_settings.get("transition_in", "cut"), 0.0))
+    fade_out = max(fade_out, transition_durations.get(edit_settings.get("transition_out", "cut"), 0.0))
+    video_fades = []
+    audio_fades = []
+    if fade_in:
+        amount = min(fade_in, clip_duration)
+        video_fades.append(f"fade=t=in:st=0:d={amount:.3f}:color=black")
+        audio_fades.append(f"afade=t=in:st=0:d={amount:.3f}")
+    if fade_out:
+        amount = min(fade_out, clip_duration)
+        start_at = max(0.0, clip_duration - amount)
+        video_fades.append(f"fade=t=out:st={start_at:.3f}:d={amount:.3f}:color=black")
+        audio_fades.append(f"afade=t=out:st={start_at:.3f}:d={amount:.3f}")
+    video_filter = video_graph + ("," + ",".join(video_fades) if video_fades else "") + "[v]"
+
+    command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
+    has_music = bool(music and music.exists())
+    if has_music:
+        command += ["-stream_loop", "-1", "-i", str(music)]
+    filters = [video_filter]
+    has_source_audio = bool(info.get("has_audio"))
+    if has_music and has_source_audio:
+        audio_graph = (
+            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume=1.0[a0];"
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume=0.12[a1];"
             f"[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0,"
-            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
+            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS"
         )
-        command += ["-map", "[v]", "-map", "[a]"]
-    elif music and music.exists():
-        command[-1] += (
+    elif has_music:
+        audio_graph = (
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,"
-            f"volume=0.12,apad=pad_dur={clip_duration:.3f},"
-            f"atrim=duration={clip_duration:.3f}[a]"
+            f"volume=0.12,apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f}"
         )
-        command += ["-map", "[v]", "-map", "[a]"]
-    elif info.get("has_audio"):
-        command[-1] += (
-            f"[0:a]apad=pad_dur={clip_duration:.3f},"
-            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
+    elif has_source_audio:
+        audio_graph = (
+            f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
+            "asetpts=PTS-STARTPTS"
         )
-        command += ["-map", "[v]", "-map", "[a]"]
     else:
-        command[-1] = video_graph + "[v]"
-        command += ["-map", "[v]"]
-    command += [
-        "-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
-        "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(dest)
-    ]
+        audio_graph = ""
+    if audio_graph:
+        audio_graph += ("," + ",".join(audio_fades) if audio_fades else "") + "[a]"
+        filters.append(audio_graph)
+    command += ["-t", str(clip_duration), "-filter_complex", ";".join(filters), "-map", "[v]"]
+    if audio_graph:
+        command += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
+    else:
+        command += ["-an"]
+    command += ["-c:v", "libx264", "-preset", "veryfast", "-crf", "23",
+                "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(dest)]
     run(command, timeout=7200)
-
 
 def process_job(job_id: str, request: ProcessRequest):
     job = JOBS[job_id]
