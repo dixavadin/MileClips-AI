@@ -772,7 +772,8 @@ export default function App() {
   const handleTextOverlayPointerDown = (event, segment, overlay, index) => {
     if (timelineTrackLocked) return;
     event.stopPropagation();
-    textOverlayDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index,
+    const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
+    textOverlayDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, edge,
       startX: event.clientX, start: Number(overlay.start || 0), end: Number(overlay.end || 0),
       laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width,
       duration: segment.duration };
@@ -783,16 +784,22 @@ export default function App() {
     if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
     textOverlayDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (Math.abs(delta) < 0.35) {
+    if (drag.edge === 'move' && Math.abs(delta) < 0.35) {
       setPreviewClipIndex(segment.index);
       setTextOverlayDrafts(textOverlayTimelineByClip[segment.clip.name] || []);
       setTextOverlayIndex(index);
       setTextOverlayModalOpen(true);
       return;
     }
-    const length = drag.end - drag.start;
-    const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
-    const nextEnd = nextStart + length;
+    let nextStart = drag.start;
+    let nextEnd = drag.end;
+    if (drag.edge === 'left') nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta));
+    else if (drag.edge === 'right') nextEnd = Math.max(drag.start + 0.1, Math.min(drag.duration, drag.end + delta));
+    else {
+      const length = drag.end - drag.start;
+      nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+      nextEnd = nextStart + length;
+    }
     const baseItems = textOverlayTimelineByClip[segment.clip.name] || textOverlayDrafts;
     const updated = baseItems.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
     if (job?.clips?.[previewClipIndex]?.name === segment.clip.name) setTextOverlayDrafts(updated);
@@ -1307,7 +1314,7 @@ export default function App() {
                         {timelineTrackVisible && segments.map(segment=>(textOverlayTimelineByClip[segment.clip.name]||[]).map((overlay,index)=>{
                           const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
                           const width=Math.max(0.8,((Number(overlay.end||0)-Number(overlay.start||0))/totalDuration)*100);
-                          return <button type="button" key={segment.clip.name+'-text-'+index} className="freeTextTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste para mover; clique para editar texto livre" onPointerDown={event=>handleTextOverlayPointerDown(event,segment,overlay,index)} onPointerUp={event=>handleTextOverlayPointerUp(event,segment,overlay,index)}>{overlay.text}</button>;
+                          return <button type="button" key={segment.clip.name+'-text-'+index} className="freeTextTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste o bloco para mover; use as bordas para redimensionar; clique para editar" onPointerDown={event=>handleTextOverlayPointerDown(event,segment,overlay,index)} onPointerUp={event=>handleTextOverlayPointerUp(event,segment,overlay,index)}><span className="freeTextResizeHandle freeTextResizeLeft" data-resize-edge="left" title="Arraste para ajustar o início"/><span className="freeTextBlockLabel">{overlay.text}</span><span className="freeTextResizeHandle freeTextResizeRight" data-resize-edge="right" title="Arraste para ajustar o fim"/></button>;
                         }))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
@@ -1420,8 +1427,8 @@ export default function App() {
           {textOverlayDrafts[textOverlayIndex] && <>
             <textarea className="captionModalInput" rows={3} value={textOverlayDrafts[textOverlayIndex].text} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,text:event.target.value}:item))} placeholder="Digite seu texto..." />
             <div className="captionTimingControls">
-              <label>INÍCIO (s)<input type="number" min="0" max={Number(job?.clips?.[previewClipIndex]?.duration||0)} step="0.05" value={Number(textOverlayDrafts[textOverlayIndex].start||0)} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,start:Math.max(0,Math.min(Number(item.end||0)-0.05,Number(event.target.value)||0))}:item))}/></label>
-              <label>FIM (s)<input type="number" min={Number(textOverlayDrafts[textOverlayIndex].start||0)+0.05} max={Number(job?.clips?.[previewClipIndex]?.duration||0)} step="0.05" value={Number(textOverlayDrafts[textOverlayIndex].end||0)} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,end:Math.max(Number(item.start||0)+0.05,Math.min(Number(job?.clips?.[previewClipIndex]?.duration||0),Number(event.target.value)||0))}:item))}/></label>
+              <label>INÍCIO (s)<input type="number" inputMode="decimal" step="0.05" value={textOverlayDrafts[textOverlayIndex].start ?? 0} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,start:event.target.value}:item))} onBlur={event=>{const value=Number(event.target.value);setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,start:Number.isFinite(value)?Math.max(0,Math.min(Number(item.end||0)-0.1,value)):0}:item));}}/></label>
+              <label>FIM (s)<input type="number" inputMode="decimal" step="0.05" value={textOverlayDrafts[textOverlayIndex].end ?? 0} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,end:event.target.value}:item))} onBlur={event=>{const value=Number(event.target.value);const duration=Number(job?.clips?.[previewClipIndex]?.duration||0);setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,end:Number.isFinite(value)?Math.max(Number(item.start||0)+0.1,Math.min(duration,value)):Math.min(duration,Number(item.start||0)+3)}:item));}}/></label>
             </div>
             <div className="captionStyleControls">
               <label>Tamanho <input type="number" min="12" max="96" value={textOverlayDrafts[textOverlayIndex].style?.font_size||66} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,style:{...item.style,font_size:Math.max(12,Math.min(96,Number(event.target.value)||12))}}:item))}/></label>
