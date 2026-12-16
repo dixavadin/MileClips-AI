@@ -93,10 +93,33 @@ if not exist "node_modules" (
 )
 
 call :set_status "Preparando: iniciando backend local"
-rem Reutiliza um backend que ja esteja ativo; so encerra o processo iniciado por este launcher.
+rem Valida a rota de autenticacao, nao apenas /health (um backend antigo tambem responde health).
+set "START_BACKEND="
 curl.exe -fsS http://127.0.0.1:8765/health >nul 2>nul
-if errorlevel 1 (
-  echo [INFO] Iniciando backend local em segundo plano...
+if errorlevel 1 set "START_BACKEND=1"
+if not defined START_BACKEND (
+  curl.exe -fsS http://127.0.0.1:8765/openapi.json > "%TEMP%\\mileclips-openapi.json" 2>nul
+  if errorlevel 1 (
+    set "START_BACKEND=1"
+  ) else (
+    powershell.exe -NoProfile -Command "$api=Get-Content -Raw '%TEMP%\\mileclips-openapi.json' | ConvertFrom-Json; if(-not ($api.paths.PSObject.Properties.Name -contains '/settings/youtube-browser/verify')){exit 1}"
+    if errorlevel 1 (
+      echo [AVISO] Backend antigo detectado: falta a rota de verificacao do YouTube.
+      if exist "%BACKEND_PIDFILE%" (
+        for /f "usebackq delims=" %%P in ("%BACKEND_PIDFILE%") do taskkill /PID %%P /T /F >nul 2>nul
+        del /q "%BACKEND_PIDFILE%" >nul 2>nul
+        set "START_BACKEND=1"
+      ) else (
+        echo [ERRO] Existe um backend antigo na porta 8765, mas o inicializador nao possui o PID dele.
+        echo Feche a instancia antiga do MileClips/Python e execute este inicializador novamente.
+        if not defined MILECLIPS_LAUNCHED_BY_SPLASH pause
+        exit /b 1
+      )
+    )
+  )
+)
+if defined START_BACKEND (
+  echo [INFO] Iniciando backend local atualizado em segundo plano...
   if exist "%BACKEND_STDOUT%" del /q "%BACKEND_STDOUT%" >nul 2>nul
   if exist "%BACKEND_STDERR%" del /q "%BACKEND_STDERR%" >nul 2>nul
   if exist "%BACKEND_PIDFILE%" del /q "%BACKEND_PIDFILE%" >nul 2>nul
