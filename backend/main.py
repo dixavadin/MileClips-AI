@@ -425,6 +425,11 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     edit_settings = edit_settings or {}
     fade_in = max(0.0, min(10.0, float(edit_settings.get("fade_in", 0) or 0)))
     fade_out = max(0.0, min(10.0, float(edit_settings.get("fade_out", 0) or 0)))
+    brightness = max(-1.0, min(1.0, float(edit_settings.get("brightness", 0) or 0)))
+    contrast = max(0.0, min(2.0, float(edit_settings.get("contrast", 1) or 1)))
+    saturation = max(0.0, min(3.0, float(edit_settings.get("saturation", 1) or 1)))
+    original_volume = max(0.0, min(2.0, float(edit_settings.get("original_volume", 1) or 0)))
+    music_volume = max(0.0, min(1.0, float(edit_settings.get("music_volume", 0.12) or 0)))
     transition_durations = {"cut": 0.0, "fade": 0.6, "soft": 1.2}
     fade_in = max(fade_in, transition_durations.get(edit_settings.get("transition_in", "cut"), 0.0))
     fade_out = max(fade_out, transition_durations.get(edit_settings.get("transition_out", "cut"), 0.0))
@@ -439,7 +444,8 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         start_at = max(0.0, clip_duration - amount)
         video_fades.append(f"fade=t=out:st={start_at:.3f}:d={amount:.3f}:color=black")
         audio_fades.append(f"afade=t=out:st={start_at:.3f}:d={amount:.3f}")
-    video_filter = video_graph + ("," + ",".join(video_fades) if video_fades else "") + "[v]"
+    color_filter = f",eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}"
+    video_filter = video_graph + color_filter + ("," + ",".join(video_fades) if video_fades else "") + "[v]"
 
     command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
     has_music = bool(music and music.exists())
@@ -449,20 +455,20 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     has_source_audio = bool(info.get("has_audio")) and not bool(edit_settings.get("mute_original_audio", False))
     if has_music and has_source_audio:
         audio_graph = (
-            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume=1.0[a0];"
-            f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume=0.12[a1];"
+            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}[a0];"
+            f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={music_volume:.3f}[a1];"
             f"[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0,"
             f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS"
         )
     elif has_music:
         audio_graph = (
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,"
-            f"volume=0.12,apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f}"
+            f"volume={music_volume:.3f},apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f}"
         )
     elif has_source_audio:
         audio_graph = (
             f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
-            "asetpts=PTS-STARTPTS"
+            f"volume={original_volume:.3f},asetpts=PTS-STARTPTS"
         )
     else:
         audio_graph = ""
@@ -1178,10 +1184,22 @@ def update_output_captions(filename: str, payload: dict):
         transition_after = str(settings.get("transition_after", data.get("edit_settings", {}).get("transition_after", "cut")))
         if transition_after not in FINAL_TRANSITIONS:
             raise HTTPException(400, "Transição individual inválida.")
+        brightness = float(settings.get("brightness", 0) or 0)
+        contrast = float(settings.get("contrast", 1) or 1)
+        saturation = float(settings.get("saturation", 1) or 1)
+        original_volume = float(settings.get("original_volume", 1) or 0)
+        music_volume = float(settings.get("music_volume", 0.12) or 0)
+        if not -1 <= brightness <= 1 or not 0 <= contrast <= 2 or not 0 <= saturation <= 3:
+            raise HTTPException(400, "Ajustes de cor fora dos limites permitidos.")
+        if not 0 <= original_volume <= 2 or not 0 <= music_volume <= 1:
+            raise HTTPException(400, "Volume fora dos limites permitidos.")
         data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out,
                                  "trim_start": trim_start, "trim_end": trim_end,
                                  "transition_after": transition_after,
-                                 "mute_original_audio": bool(settings.get("mute_original_audio", False))}
+                                 "mute_original_audio": bool(settings.get("mute_original_audio", False)),
+                                 "brightness": brightness, "contrast": contrast,
+                                 "saturation": saturation, "original_volume": original_volume,
+                                 "music_volume": music_volume}
     if "subtitles" not in payload:
         metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
