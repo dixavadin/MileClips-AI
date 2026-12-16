@@ -48,6 +48,8 @@ export default function App() {
   const [clipStates, setClipStates] = useState({});
   const [fadeIn, setFadeIn] = useState(0);
   const [fadeOut, setFadeOut] = useState(0);
+  const [colorSettings, setColorSettings] = useState({ brightness: 0, contrast: 1, saturation: 1 });
+  const [audioSettings, setAudioSettings] = useState({ original_volume: 1, music_volume: 0.12 });
   const [trimStart, setTrimStart] = useState(0);
   const [trimEnd, setTrimEnd] = useState(0);
   const [selectionRange, setSelectionRange] = useState(null);
@@ -231,7 +233,7 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
@@ -606,7 +608,7 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled } })
+        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings } })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
@@ -1077,6 +1079,15 @@ export default function App() {
                     <div className="timelineScrubRow">
                       <label>IN <input type="range" min="0" max={Math.max(0,duration-5-Number(trimEnd||0))} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-5-Number(trimEnd||0)))} onChange={(e)=>{pushEditHistory();setTrimStart(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
                       <label>OUT <input type="range" min="0" max={Math.max(0,duration-5-Number(trimStart||0))} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-5-Number(trimStart||0)))} onChange={(e)=>{pushEditHistory();setTrimEnd(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
+                    </div>
+                    <div className="timelineScrubRow colorScrubRow">
+                      <label>BRILHO <input type="range" min="-0.5" max="0.5" step="0.01" value={colorSettings.brightness} onChange={e=>{setColorSettings(v=>({...v,brightness:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.brightness).toFixed(2)}</b></label>
+                      <label>CONTRASTE <input type="range" min="0.5" max="1.8" step="0.05" value={colorSettings.contrast} onChange={e=>{setColorSettings(v=>({...v,contrast:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.contrast).toFixed(2)}</b></label>
+                      <label>SATURAÇÃO <input type="range" min="0" max="2" step="0.05" value={colorSettings.saturation} onChange={e=>{setColorSettings(v=>({...v,saturation:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.saturation).toFixed(2)}</b></label>
+                    </div>
+                    <div className="timelineScrubRow audioMixScrubRow">
+                      <label>VOLUME ORIGINAL <input type="range" min="0" max="2" step="0.05" value={audioSettings.original_volume} onChange={e=>{setAudioSettings(v=>({...v,original_volume:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Math.round(audioSettings.original_volume*100)}%</b></label>
+                      <label>VOLUME MÚSICA <input type="range" min="0" max="1" step="0.01" value={audioSettings.music_volume} onChange={e=>{setAudioSettings(v=>({...v,music_volume:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Math.round(audioSettings.music_volume*100)}%</b></label>
                     </div>
                     <div className="timelineScrubRow fadeScrubRow">
                       <label>FADE IN <input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{pushEditHistory();setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
