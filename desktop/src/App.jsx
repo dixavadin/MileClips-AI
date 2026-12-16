@@ -226,6 +226,8 @@ export default function App() {
     const clip = job?.status === 'completed' ? job?.clips?.[previewClipIndex] : null;
     if (!clip?.name) { setCaptionDrafts([]); setCaptionStatus(''); return undefined; }
     let active = true;
+    editHistoryRef.current = { past: [], future: [] };
+    setSelectionRange(null);
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
