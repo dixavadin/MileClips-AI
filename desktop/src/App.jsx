@@ -474,15 +474,17 @@ export default function App() {
   const syncPreviewAudio = () => {
     const video = previewVideoRef.current, audio = previewAudioRef.current;
     if (!video || !audio || !audioPreviewUrl) return;
+    const duration = Number(audio.duration || 0);
     const target = Math.max(0, video.currentTime || 0);
-    if (Math.abs(audio.currentTime - target) > 0.25) audio.currentTime = target;
+    const syncedTime = duration > 0 ? target % duration : target;
+    if (Math.abs(audio.currentTime - syncedTime) > 0.25) audio.currentTime = syncedTime;
   };
 
   const togglePreviewPlayback = async () => {
     const video = previewVideoRef.current, audio = previewAudioRef.current;
     if (!video) return;
     if (video.paused) {
-      try { if (audio && audioPreviewUrl) { audio.currentTime = video.currentTime || 0; await audio.play(); } await video.play(); setVideoPlaying(true); }
+      try { if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (video.currentTime || 0) % audio.duration : (video.currentTime || 0); await audio.play(); } await video.play(); setVideoPlaying(true); }
       catch (err) { setCaptionStatus('Não foi possível reproduzir o áudio: ' + (err.message || 'falha de reprodução')); }
     } else { video.pause(); audio?.pause(); setVideoPlaying(false); }
   };
@@ -886,7 +888,7 @@ export default function App() {
                       src={previewUrl} controls playsInline preload="metadata"
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
-                      onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = previewVideoRef.current?.currentTime || 0; audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
+                      onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (previewVideoRef.current?.currentTime || 0) % audio.duration : (previewVideoRef.current?.currentTime || 0); audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
                       onPause={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
                       onEnded={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
                       onLoadedMetadata={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
