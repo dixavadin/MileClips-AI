@@ -1236,11 +1236,10 @@ def split_output_clip(filename: str, payload: dict):
         raise HTTPException(400, "Vídeo original deste corte não está disponível.")
     start, end = float(base_clip["start"]), float(base_clip["end"])
     split_at = float(payload.get("split_at", 0) or 0)
-    if split_at < 5 or end - split_at < 5:
+    clip_duration = end - start
+    if split_at < 5 or clip_duration - split_at < 5:
         raise HTTPException(400, "O ponto de divisão precisa deixar pelo menos 5 segundos em cada parte.")
     absolute_split = start + split_at
-    if absolute_split >= end - 5:
-        raise HTTPException(400, "Ponto de divisão inválido.")
     job_id = str(data.get("job_id", ""))
     if not re.fullmatch(r"[a-f0-9]{12}", job_id):
         raise HTTPException(400, "Projeto inválido.")
