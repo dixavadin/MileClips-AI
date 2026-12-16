@@ -793,8 +793,9 @@ export default function App() {
     const length = drag.end - drag.start;
     const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
     const nextEnd = nextStart + length;
-    const updated = textOverlayDrafts.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
-    setTextOverlayDrafts(updated);
+    const baseItems = textOverlayTimelineByClip[segment.clip.name] || textOverlayDrafts;
+    const updated = baseItems.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
+    if (job?.clips?.[previewClipIndex]?.name === segment.clip.name) setTextOverlayDrafts(updated);
     setTextOverlayTimelineByClip(current=>({...current,[segment.clip.name]:updated}));
     setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
     setCaptionStatus('Posição do texto alterada. Salve o texto livre para gravar.');
