@@ -784,7 +784,11 @@ export default function App() {
     textOverlayDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
     if (Math.abs(delta) < 0.35) {
-      setPreviewClipIndex(segment.index); setTextOverlayIndex(index); setTextOverlayModalOpen(true); return;
+      setPreviewClipIndex(segment.index);
+      setTextOverlayDrafts(textOverlayTimelineByClip[segment.clip.name] || []);
+      setTextOverlayIndex(index);
+      setTextOverlayModalOpen(true);
+      return;
     }
     const length = drag.end - drag.start;
     const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
@@ -1424,7 +1428,7 @@ export default function App() {
               <label>Posição <select value={textOverlayDrafts[textOverlayIndex].style?.position||'center'} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,style:{...item.style,position:event.target.value}}:item))}><option value="top">Superior</option><option value="center">Centro</option><option value="bottom">Inferior</option></select></label>
             </div>
             <div className="captionModalActions">
-              <button type="button" className="editSecondary" onClick={()=>{setTextOverlayDrafts(current=>current.filter((_,index)=>index!==textOverlayIndex));setTextOverlayModalOpen(false);setProjectEditsConfirmed(false);}}>Excluir</button>
+              <button type="button" className="editSecondary" onClick={()=>{const updated=textOverlayDrafts.filter((_,index)=>index!==textOverlayIndex);const clipName=job?.clips?.[previewClipIndex]?.name;setTextOverlayDrafts(updated);if(clipName)setTextOverlayTimelineByClip(current=>({...current,[clipName]:updated}));setTextOverlayModalOpen(false);setProjectEditsConfirmed(false);}}>Excluir</button>
               <button type="button" className="editPrimary" disabled={captionBusy||!textOverlayDrafts[textOverlayIndex].text.trim()} onClick={saveTextOverlays}>{captionBusy?<Loader2 className="spin" size={15}/>:<CheckCircle2 size={15}/>} Salvar texto</button>
               <button type="button" className="editSecondary" onClick={()=>setTextOverlayModalOpen(false)}>Fechar</button>
             </div>
