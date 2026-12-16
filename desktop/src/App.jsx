@@ -229,7 +229,7 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
@@ -994,7 +994,7 @@ export default function App() {
                       onPause={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
                       onEnded={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
                       onLoadedMetadata={(event) => { const pending=timelinePendingSeekRef.current; const clipName=job?.clips?.[previewClipIndex]?.name; if(pending && pending.clipName===clipName){event.currentTarget.currentTime=Math.min(pending.time,Math.max(0,event.currentTarget.duration||pending.time));timelinePendingSeekRef.current=null;} setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
-                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop />}
+                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop muted={!timelineAudioEnabled} />}
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
