@@ -140,7 +140,7 @@ export default function App() {
   useEffect(() => {
     fetch(API + '/settings/youtube-browser')
       .then((response) => response.json())
-      .then((data) => { if (data.browser === 'edge' || data.browser === 'chrome') setYoutubeBrowser(data.browser); })
+      .then((data) => { if (['edge', 'chrome', 'firefox'].includes(data.browser)) setYoutubeBrowser(data.browser); })
       .catch(() => {});
   }, []);
 
@@ -1036,6 +1036,7 @@ export default function App() {
                     style={{ minWidth: 145, padding: '8px 10px', borderRadius: 8 }}>
                     <option value="edge">Microsoft Edge</option>
                     <option value="chrome">Google Chrome</option>
+                    <option value="firefox">Mozilla Firefox</option>
                   </select>
                   <button type="button" className="paste" disabled={youtubeBrowserBusy || youtubeVerifyBusy}
                     onClick={connectYoutubeBrowser}>
