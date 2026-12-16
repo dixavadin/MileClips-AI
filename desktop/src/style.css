@@ -315,3 +315,5 @@
 .transitionPicker{flex-wrap:wrap}
 .transitionPicker>span{font-weight:700;color:#d5dbea}
 @media(max-width:560px){.timelineEditActions{margin-left:0;justify-content:stretch}.timelineEditActions button{flex:1}.timelineEditActions>span{width:100%}}
+
+.timelineRuler{cursor:pointer;user-select:none}.timelineRuler:focus-visible{outline:2px solid #9d8aff;outline-offset:2px}
