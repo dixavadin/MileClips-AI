@@ -399,7 +399,10 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
         color = str(style.get("color", "#FFFFFF"))
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color): color = "#FFFFFF"
         red, green, blue = color[1:3], color[3:5], color[5:7]
-        override = f"{{\\fs{font_size}\\fn{font_name}\\c&H00{blue}{green}{red}&}}"
+        position = str(style.get("position", "bottom"))
+        alignment = {"top": 8, "center": 5, "bottom": 2}.get(position, 2)
+        placement = r"\\an" + str(alignment) + (r"\\pos(540,220)" if position == "top" else r"\\pos(540,960)" if position == "center" else r"\\pos(540,1650)")
+        override = f"{{\\fs{font_size}\\fn{font_name}\\c&H00{blue}{green}{red}&{placement}}}"
         if text:
             rows.append(f"Dialogue: 0,{ass_time(item['start'])},{ass_time(item['end'])},Default,,0,0,0,,{override}{text}")
     path.write_text(header + "\n".join(rows), encoding="utf-8")
@@ -407,7 +410,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
                 transcript: list, music: Optional[Path], blur_background: bool,
-                edit_settings: Optional[dict] = None):
+                edit_settings: Optional[dict] = None, text_overlays: Optional[list] = None):
     start, end = float(clip["start"]), float(clip["end"])
     clip_duration = max(0.1, end - start)
     if blur_background:
@@ -430,9 +433,16 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
          "text": item["text"], "style": item.get("style", {})}
         for item in caption_cues if item["start"] < end and item["end"] > start
     ]
-    if captions and clip_subtitles:
+    overlay_cues = [
+        {"start": max(0, float(item["start"]) - start),
+         "end": min(clip_duration, float(item["end"]) - start),
+         "text": str(item.get("text", "")),
+         "style": {**(item.get("style") or {}), "position": (item.get("style") or {}).get("position", "center")}}
+        for item in (text_overlays or []) if float(item.get("start", 0)) < end and float(item.get("end", 0)) > start
+    ]
+    if (captions and clip_subtitles) or overlay_cues:
         ass_path = dest.with_suffix(".ass")
-        make_ass(ass_path, clip_subtitles)
+        make_ass(ass_path, (clip_subtitles if captions else []) + overlay_cues)
         escaped = ass_path.as_posix().replace(":", r"\:")
         video_graph += f",ass='{escaped}'"
 
@@ -1063,6 +1073,12 @@ def render_final_project(job_id: str, settings: dict):
              "text": str(item.get("text", "")), "style": item.get("style", {})}
             for item in metadata.get("subtitles", []) if str(item.get("text", "")).strip()
         ]
+        text_overlays = [
+            {"start": float(item["start"]) + float(original_clip["start"]),
+             "end": float(item["end"]) + float(original_clip["start"]),
+             "text": str(item.get("text", "")), "style": item.get("style", {})}
+            for item in metadata.get("text_overlays", []) if str(item.get("text", "")).strip()
+        ]
         music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
         final_clip_path = work / f"final_composite_{clip_index:02d}.mp4"
         previous_transition = "cut"
@@ -1073,7 +1089,8 @@ def render_final_project(job_id: str, settings: dict):
                          "transition_out": str(edit_settings.get("transition_after", "cut"))}
         render_clip(source_video, edited_clip, final_clip_path, metadata["info"],
                     bool(metadata.get("captions", True)), transcript, music,
-                    bool(metadata.get("face_tracking", True)), edit_settings=edit_settings)
+                    bool(metadata.get("face_tracking", True)), edit_settings=edit_settings,
+                    text_overlays=text_overlays)
         rendered_clips.append(final_clip_path)
     segments.extend(rendered_clips)
     if folder.exists():
@@ -1232,6 +1249,7 @@ def get_output_captions(filename: str):
         raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
     return {"subtitles": data.get("subtitles", []),
+            "text_overlays": data.get("text_overlays", []),
             "approved": bool(data.get("approved", False)),
             "deleted": bool(data.get("deleted", False)),
             "edit_settings": data.get("edit_settings", {})}
@@ -1280,10 +1298,43 @@ def update_output_captions(filename: str, payload: dict):
                                  "brightness": brightness, "contrast": contrast,
                                  "saturation": saturation, "original_volume": original_volume,
                                  "music_volume": music_volume}
+    if "text_overlays" in payload:
+        overlays = payload.get("text_overlays")
+        if not isinstance(overlays, list) or len(overlays) > 100:
+            raise HTTPException(400, "A faixa de texto aceita até 100 elementos.")
+        cleaned_overlays = []
+        clip_duration = float(data["clip"]["end"]) - float(data["clip"]["start"])
+        for item in overlays:
+            if not isinstance(item, dict):
+                raise HTTPException(400, "Elemento de texto inválido.")
+            text_value = str(item.get("text", "")).strip()
+            if not text_value or len(text_value) > 500:
+                raise HTTPException(400, "O texto livre deve ter entre 1 e 500 caracteres.")
+            start_at, end_at = float(item.get("start", 0)), float(item.get("end", 0))
+            if start_at < 0 or end_at <= start_at or end_at > clip_duration:
+                raise HTTPException(400, "Tempo do texto livre inválido ou fora do corte.")
+            style = item.get("style") or {}
+            if not isinstance(style, dict):
+                raise HTTPException(400, "Estilo do texto livre inválido.")
+            font_size = int(style.get("font_size", 66) or 30)
+            color = str(style.get("color", "#FFFFFF"))
+            font_family = str(style.get("font_family", "Arial"))[:48]
+            position = str(style.get("position", "center"))
+            if not 12 <= font_size <= 96 or not re.fullmatch(r"#[0-9A-Fa-f]{6}", color):
+                raise HTTPException(400, "Tamanho ou cor do texto livre inválido.")
+            if not re.fullmatch(r"[A-Za-z0-9 ._-]+", font_family) or position not in ("top", "center", "bottom"):
+                raise HTTPException(400, "Fonte ou posição do texto livre inválida.")
+            cleaned_overlays.append({"start": round(start_at, 3), "end": round(end_at, 3),
+                "text": text_value, "style": {"font_size": font_size, "color": color.upper(),
+                "font_family": font_family, "position": position}})
+        data["text_overlays"] = cleaned_overlays
     if "subtitles" not in payload:
-        metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
-        return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
-                "deleted": data.get("deleted", False)}
+        data["captions_pending_render"] = True if "text_overlays" in payload else data.get("captions_pending_render", False)
+        temp_metadata = metadata_path.with_name(metadata_path.name + ".tmp")
+        temp_metadata.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+        temp_metadata.replace(metadata_path)
+        return {"message": "Texto livre salvo. Será aplicado somente na exportação final.",
+                "text_overlays": data.get("text_overlays", []), "saved": True}
     subtitles = payload.get("subtitles")
     if not isinstance(subtitles, list) or len(subtitles) != len(data.get("subtitles", [])):
         raise HTTPException(400, "A quantidade de blocos de legenda não pode ser alterada.")
