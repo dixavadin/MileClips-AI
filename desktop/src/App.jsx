@@ -514,6 +514,7 @@ export default function App() {
       const start = snap(Math.min(first, last) * item.duration);
       const end = snap(Math.max(first, last) * item.duration);
       if (end - start >= 5) {
+        pushEditHistory();
         setSelectionRange({ clipName: item.clip.name, start, end });
         setTrimStart(Number(start.toFixed(2)));
         setTrimEnd(Number((item.duration - end).toFixed(2)));
@@ -1049,7 +1050,7 @@ export default function App() {
                     <div className="timelineTransport"><button type="button" title="Expandir/recolher timeline" onClick={()=>setTimelineExpanded(v=>!v)}>{timelineExpanded?<Minimize2 size={15}/>:<Maximize2 size={15}/>}</button><span>{safeTime.toFixed(1)}s / {duration.toFixed(1)}s</span><button type="button" onClick={togglePreviewPlayback} disabled={!previewUrl}>{videoPlaying ? 'Ⅱ' : '▶'}</button></div>
                   </div>
                   <div className="timelineViewport" style={{'--timeline-zoom':timelineZoom/100}}>
-                    <div className="timelineRuler"><span>00:00</span><span>{(totalDuration*.25).toFixed(1)}s</span><span>{(totalDuration*.5).toFixed(1)}s</span><span>{(totalDuration*.75).toFixed(1)}s</span><span>{totalDuration.toFixed(1)}s</span></div>
+                    <div className="timelineRuler" role="slider" aria-label="Posição na linha do tempo" tabIndex={0} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();const global=Math.max(0,Math.min(totalDuration,((event.clientX-rect.left)/rect.width)*totalDuration));const target=segments.find(segment=>global>=segment.offset&&global<=segment.offset+segment.duration)||segments[segments.length-1];if(target){const local=Math.max(0,Math.min(target.duration,global-target.offset));setPreviewClipIndex(target.index);setPlayheadTime(local);timelinePendingSeekRef.current={clipName:target.clip.name,time:local};if(previewVideoRef.current&&job.clips[previewClipIndex]?.name===target.clip.name)previewVideoRef.current.currentTime=local;}}}><span>00:00</span><span>{(totalDuration*.25).toFixed(1)}s</span><span>{(totalDuration*.5).toFixed(1)}s</span><span>{(totalDuration*.75).toFixed(1)}s</span><span>{totalDuration.toFixed(1)}s</span></div>
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><div className="trackIcons"><button type="button" title={timelineTrackLocked?'Desbloquear faixa':'Bloquear faixa'} onClick={()=>setTimelineTrackLocked(v=>!v)}>{timelineTrackLocked?<Lock size={12}/>:<Lock size={12}/>}</button><button type="button" title={timelineTrackVisible?'Ocultar faixa':'Mostrar faixa'} onClick={()=>setTimelineTrackVisible(v=>!v)}>{timelineTrackVisible?<Eye size={12}/>:<EyeOff size={12}/>}</button><button type="button" title={timelineAudioEnabled?'Silenciar faixa':'Ativar áudio'} onClick={()=>setTimelineAudioEnabled(v=>!v)}>{timelineAudioEnabled?<Volume2 size={12}/>:<VolumeX size={12}/>}</button></div><b>VÍDEO</b></div>
                       <div className={'trackLane videoLane '+(!timelineTrackVisible?'trackHidden':'')} style={{minWidth:(100*timelineZoom/100)+'%'}}>
