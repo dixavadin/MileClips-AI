@@ -996,6 +996,12 @@ def render_final_project(job_id: str, settings: dict):
         ]
         music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
         final_clip_path = work / f"final_composite_{clip_index:02d}.mp4"
+        previous_transition = "cut"
+        if clip_index > 0:
+            previous_settings = active[clip_index - 1][1].get("edit_settings", {})
+            previous_transition = str(previous_settings.get("transition_after", "cut"))
+        edit_settings = {**edit_settings, "transition_in": previous_transition,
+                         "transition_out": str(edit_settings.get("transition_after", "cut"))}
         render_clip(source_video, edited_clip, final_clip_path, metadata["info"],
                     bool(metadata.get("captions", True)), transcript, music,
                     bool(metadata.get("face_tracking", True)), edit_settings=edit_settings)
@@ -1169,8 +1175,12 @@ def update_output_captions(filename: str, payload: dict):
         clip_duration = float(data["clip"]["end"]) - float(data["clip"]["start"])
         if trim_start < 0 or trim_end < 0 or trim_start + trim_end >= clip_duration - 5:
             raise HTTPException(400, "O corte deve preservar pelo menos 5 segundos de vídeo.")
+        transition_after = str(settings.get("transition_after", data.get("edit_settings", {}).get("transition_after", "cut")))
+        if transition_after not in FINAL_TRANSITIONS:
+            raise HTTPException(400, "Transição individual inválida.")
         data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out,
-                                 "trim_start": trim_start, "trim_end": trim_end}
+                                 "trim_start": trim_start, "trim_end": trim_end,
+                                 "transition_after": transition_after}
     if "subtitles" not in payload:
         metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
         return {"message": "Estado do corte salvo.", "approved": data.get("approved", False),
