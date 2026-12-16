@@ -160,7 +160,7 @@ function installIpc() {
         ' não foi encontrado nos caminhos padrão deste Windows. Instale o navegador ou escolha o outro.');
     }
     await new Promise((resolve, reject) => {
-      execFile(executable, [url], { windowsHide: true }, (error) => {
+      execFile(executable, ['--disable-features=LockProfileCookieDatabase', url], { windowsHide: true }, (error) => {
         if (error) reject(error);
         else resolve();
       });
