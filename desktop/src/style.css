@@ -330,3 +330,17 @@
   .colorScrubRow,
   .audioMixScrubRow { grid-template-columns: 1fr; }
 }
+
+/* Independent editable audio track and drag handles for subtitle blocks */
+.audioLane{position:relative;display:block;min-width:180px;height:38px;background:repeating-linear-gradient(90deg,#111a28 0,#111a28 38px,#151f30 39px,#151f30 40px);border:1px solid #26364b;border-radius:4px;overflow:hidden}
+.hiddenAudioInput{display:none}
+.audioImportPrompt{height:32px;margin:3px 8px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px dashed #4b6580;border-radius:5px;background:#172438;color:#c4d6ee;font-size:10px;cursor:pointer}
+.audioAssetLane{position:absolute;top:3px;bottom:3px;display:flex;align-items:center;gap:7px;min-width:90px;height:auto;padding:0 9px;border:1px solid #36a887;border-radius:4px;background:linear-gradient(90deg,#145447,#1e7560);color:#e3fff5;font-size:9px;cursor:grab;touch-action:none;user-select:none}
+.audioAssetLane:active{cursor:grabbing}
+.audioAssetLane span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.audioAssetLane small{flex:none;font-size:8px;opacity:.8}
+.audioAssetLane.audioMuted{opacity:.42;filter:grayscale(1)}
+.audioLanePlayhead{position:absolute;z-index:4;top:0;bottom:0;width:1px;background:#ffe08a;pointer-events:none}
+.audioTimelineRow .trackLabel{height:40px}
+.captionTimelineBlock{touch-action:none;user-select:none;cursor:grab}
+.captionTimelineBlock:active{cursor:grabbing}
