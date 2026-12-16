@@ -32,7 +32,10 @@ export default function App() {
   const [captionStatus, setCaptionStatus] = useState('');
   const [captionModalOpen, setCaptionModalOpen] = useState(false);
   const [captionIndex, setCaptionIndex] = useState(0);
+  const [captionStyleDraft, setCaptionStyleDraft] = useState({ font_size: 30, color: '#FFFFFF', font_family: 'Arial' });
   const previewVideoRef = useRef(null);
+  const previewAudioRef = useRef(null);
+  const [audioPreviewUrl, setAudioPreviewUrl] = useState('');
   const [playheadTime, setPlayheadTime] = useState(0);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [timelineTool, setTimelineTool] = useState('select');
@@ -157,6 +160,28 @@ export default function App() {
       setYoutubeCookiesBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (!captionModalOpen) return;
+    const style = captionDrafts[captionIndex]?.style || {};
+    setCaptionStyleDraft({ font_size: Number(style.font_size || 30), color: style.color || '#FFFFFF', font_family: style.font_family || 'Arial' });
+  }, [captionModalOpen, captionIndex]);
+
+  useEffect(() => {
+    if (!audioFile) { setAudioPreviewUrl(''); return undefined; }
+    const objectUrl = URL.createObjectURL(audioFile);
+    setAudioPreviewUrl(objectUrl);
+    return () => URL.revokeObjectURL(objectUrl);
+  }, [audioFile]);
+
+  useEffect(() => {
+    const audio = previewAudioRef.current;
+    const video = previewVideoRef.current;
+    if (!audio || !video || !audioPreviewUrl) return;
+    const sync = () => { audio.currentTime = Math.max(0, video.currentTime || 0); };
+    sync();
+    if (!video.paused) audio.play().catch(() => {}); else audio.pause();
+  }, [audioPreviewUrl, previewUrl]);
 
   useEffect(() => {
     const clip = job?.status === 'completed' ? job?.clips?.[previewClipIndex] : null;
@@ -446,11 +471,25 @@ export default function App() {
     if (duration > 0) { video.currentTime = ratio * duration; setPlayheadTime(video.currentTime); }
   };
 
+  const syncPreviewAudio = () => {
+    const video = previewVideoRef.current, audio = previewAudioRef.current;
+    if (!video || !audio || !audioPreviewUrl) return;
+    const target = Math.max(0, video.currentTime || 0);
+    if (Math.abs(audio.currentTime - target) > 0.25) audio.currentTime = target;
+  };
+
   const togglePreviewPlayback = async () => {
-    const video = previewVideoRef.current;
+    const video = previewVideoRef.current, audio = previewAudioRef.current;
     if (!video) return;
-    if (video.paused) { try { await video.play(); setVideoPlaying(true); } catch {} }
-    else { video.pause(); setVideoPlaying(false); }
+    if (video.paused) {
+      try { if (audio && audioPreviewUrl) { audio.currentTime = video.currentTime || 0; await audio.play(); } await video.play(); setVideoPlaying(true); }
+      catch (err) { setCaptionStatus('Não foi possível reproduzir o áudio: ' + (err.message || 'falha de reprodução')); }
+    } else { video.pause(); audio?.pause(); setVideoPlaying(false); }
+  };
+
+  const updateCaptionStyle = (patch, applyAll = false) => {
+    setCaptionDrafts(current => current.map((item, index) => (!applyAll && index !== captionIndex) ? item : ({ ...item, style: { ...(item.style || {}), ...patch } })));
+    setCaptionStyleDraft(current => ({ ...current, ...patch }));
   };
 
   const saveClipEdits = async () => {
@@ -845,11 +884,15 @@ export default function App() {
                   previewUrl ? <>
                     <video ref={previewVideoRef} className="previewVideo" key={job.clips[previewClipIndex]?.name}
                       src={previewUrl} controls playsInline preload="metadata"
-                      onTimeUpdate={(event) => setPlayheadTime(event.currentTarget.currentTime)}
-                      onPlay={() => setVideoPlaying(true)} onPause={() => setVideoPlaying(false)}
-                      onLoadedMetadata={(event) => setPlayheadTime(event.currentTarget.currentTime)} />
+                      onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
+                      onSeeking={syncPreviewAudio}
+                      onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = previewVideoRef.current?.currentTime || 0; audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
+                      onPause={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
+                      onEnded={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
+                      onLoadedMetadata={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
+                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop />}
                     {captions && timelineTrackVisible && (captionTimelineByClip[job.clips[previewClipIndex]?.name] || []).filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
-                      <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index}>{item.text}</div>
+                      <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 30)))}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
                   </> : <div className="previewLoading">{previewError || 'Preparando prévia...'}</div>
                 ) : (
@@ -992,6 +1035,12 @@ export default function App() {
           <div className="captionModalHead"><div><span className="fieldLabel">REVISÃO DE TEXTO</span><h2 id="captionModalTitle">Editar legendas</h2><p>Revise cada trecho mantendo a sincronização original. Salvar não renderiza o vídeo.</p></div><button type="button" className="modalClose" onClick={() => setCaptionModalOpen(false)} aria-label="Fechar">×</button></div>
           {captionDrafts.length > 0 ? <>
             <div className="captionPosition"><span>LEGENDA {captionIndex + 1} DE {captionDrafts.length}</span><b>{Number(captionDrafts[captionIndex]?.start || 0).toFixed(1)}s – {Number(captionDrafts[captionIndex]?.end || 0).toFixed(1)}s</b></div>
+            <div className="captionStyleControls">
+              <label>Tamanho <div className="captionSizeControl"><button type="button" onClick={() => updateCaptionStyle({ font_size: Math.max(12, Number(captionStyleDraft.font_size || 30) - 2) })}>−</button><input type="number" min="12" max="96" value={captionStyleDraft.font_size} onChange={e => updateCaptionStyle({ font_size: Math.max(12, Math.min(96, Number(e.target.value) || 12)) })}/><button type="button" onClick={() => updateCaptionStyle({ font_size: Math.min(96, Number(captionStyleDraft.font_size || 30) + 2) })}>+</button></div></label>
+              <label>Cor <input type="color" value={captionStyleDraft.color || '#FFFFFF'} onChange={e => updateCaptionStyle({ color: e.target.value })}/></label>
+              <label>Fonte <select value={captionStyleDraft.font_family || 'Arial'} onChange={e => updateCaptionStyle({ font_family: e.target.value })}><option>Arial</option><option>Verdana</option><option>Tahoma</option><option>Georgia</option><option>Impact</option><option>Trebuchet MS</option><option>Times New Roman</option></select></label>
+              <button type="button" className="editSecondary applyAllCaptionStyle" onClick={() => updateCaptionStyle({ ...captionStyleDraft }, true)}>Aplicar a todas</button>
+            </div>
             <textarea className="captionModalInput" autoFocus rows={4} value={captionDrafts[captionIndex]?.text || ''} onChange={(event) => setCaptionDrafts((current) => current.map((item, index) => index === captionIndex ? { ...item, text: event.target.value } : item))} placeholder="Digite o texto da legenda..." />
             {captionStatus && <p className="chatNotice">{captionStatus}</p>}
             <div className="captionModalActions"><button type="button" className="editSecondary" disabled={captionIndex === 0} onClick={() => setCaptionIndex((index) => Math.max(0,index-1))}>← Anterior</button><button type="button" className="editPrimary" disabled={captionBusy} onClick={saveCaptionCorrections}>{captionBusy ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} Salvar texto</button><button type="button" className="editSecondary" disabled={captionIndex >= captionDrafts.length-1} onClick={() => setCaptionIndex((index) => Math.min(captionDrafts.length-1,index+1))}>Próxima →</button></div>
