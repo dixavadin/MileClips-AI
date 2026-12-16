@@ -15,6 +15,8 @@ export default function App() {
   const [youtubeCookiesBusy, setYoutubeCookiesBusy] = useState(false);
   const [youtubeBrowser, setYoutubeBrowser] = useState('edge');
   const [youtubeBrowserBusy, setYoutubeBrowserBusy] = useState(false);
+  const [youtubeVerifyBusy, setYoutubeVerifyBusy] = useState(false);
+  const [youtubeConnected, setYoutubeConnected] = useState(false);
   const [count, setCount] = useState(5);
   const [generationMode, setGenerationMode] = useState('automatic');
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -154,11 +156,32 @@ export default function App() {
       if (!saved.ok) throw new Error(result.detail || 'Não foi possível salvar o navegador.');
       if (!window.mileclips?.openYoutubeLogin) throw new Error('Abra o MileClips pela versão desktop para conectar o navegador.');
       await window.mileclips.openYoutubeLogin(youtubeBrowser);
-      setYoutubeCookiesStatus(`YouTube aberto no ${youtubeBrowser === 'edge' ? 'Microsoft Edge' : 'Google Chrome'}. Entre na sua conta e depois feche o navegador antes de iniciar o download.`);
+      setYoutubeConnected(false);
+      setYoutubeCookiesStatus(`Navegador aberto. Entre na sua conta do YouTube, feche completamente o navegador e clique em Verificar conexão.`);
     } catch (err) {
       setError(err?.message || 'Não foi possível abrir o YouTube.');
     } finally {
       setYoutubeBrowserBusy(false);
+    }
+  };
+
+  const verifyYoutubeConnection = async () => {
+    setYoutubeVerifyBusy(true);
+    setYoutubeConnected(false);
+    setYoutubeCookiesStatus('Verificando autenticação no YouTube...');
+    setError('');
+    try {
+      const response = await fetch(API + '/settings/youtube-browser/verify', { method: 'POST' });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível verificar a conexão.');
+      setYoutubeConnected(true);
+      setYoutubeCookiesStatus('Conectado ao YouTube.');
+    } catch (err) {
+      const message = err?.message || 'Não foi possível confirmar a conexão com o YouTube.';
+      setYoutubeCookiesStatus(message);
+      setError(message);
+    } finally {
+      setYoutubeVerifyBusy(false);
     }
   };
 
@@ -1004,21 +1027,27 @@ export default function App() {
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                   <div>
                     <b style={{ fontSize: 12 }}>Conectar conta do YouTube</b>
-                    <small style={{ display: 'block', opacity: 0.7, marginTop: 4 }}>{youtubeCookiesStatus}</small>
+                    <small style={{ display: 'block', color: youtubeConnected ? '#35c77a' : undefined, opacity: 0.9, marginTop: 4 }}>
+                      {youtubeConnected ? '✓ Conectado ao YouTube' : youtubeCookiesStatus}
+                    </small>
                   </div>
-                  <select value={youtubeBrowser} disabled={youtubeBrowserBusy}
+                  <select value={youtubeBrowser} disabled={youtubeBrowserBusy || youtubeVerifyBusy}
                     onChange={(event) => setYoutubeBrowser(event.target.value)}
                     style={{ minWidth: 145, padding: '8px 10px', borderRadius: 8 }}>
                     <option value="edge">Microsoft Edge</option>
                     <option value="chrome">Google Chrome</option>
                   </select>
-                  <button type="button" className="paste" disabled={youtubeBrowserBusy}
+                  <button type="button" className="paste" disabled={youtubeBrowserBusy || youtubeVerifyBusy}
                     onClick={connectYoutubeBrowser}>
-                    {youtubeBrowserBusy ? 'Abrindo...' : 'Conectar ao YouTube'}
+                    {youtubeBrowserBusy ? 'Abrindo...' : 'Abrir YouTube'}
+                  </button>
+                  <button type="button" className="paste" disabled={youtubeBrowserBusy || youtubeVerifyBusy}
+                    onClick={verifyYoutubeConnection}>
+                    {youtubeVerifyBusy ? 'Verificando...' : 'Verificar conexão'}
                   </button>
                 </div>
                 <small style={{ display: 'block', opacity: 0.65, marginTop: 8 }}>
-                  Entre normalmente na sua conta Google no navegador escolhido. Depois, feche o navegador antes de baixar para liberar o acesso seguro aos cookies locais. A senha não é armazenada pelo MileClips.
+                  Entre na sua conta Google, feche completamente o navegador (inclusive processos em segundo plano) e clique em Verificar conexão. O MileClips só mostrará Conectado ao YouTube após validar a sessão. A senha não é armazenada pelo aplicativo.
                 </small>
                 <details style={{ marginTop: 10 }}>
                   <summary style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75 }}>Opção avançada: importar cookies.txt</summary>
