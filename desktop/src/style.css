@@ -372,3 +372,10 @@
 .previewFreeText-top{top:18%}.previewFreeText-center{top:50%}.previewFreeText-bottom{top:82%}
 
 .phone:has(.previewVideo){position:relative}
+
+.freeTextTimelineBlock{padding:0 9px;display:flex;align-items:center;justify-content:space-between;gap:3px;overflow:visible;touch-action:none;user-select:none}
+.freeTextBlockLabel{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;text-align:center;pointer-events:none}
+.freeTextResizeHandle{position:absolute;top:0;bottom:0;width:9px;z-index:2;background:#f3c875;opacity:.9;cursor:ew-resize;touch-action:none}
+.freeTextResizeLeft{left:0;border-radius:3px 0 0 3px}
+.freeTextResizeRight{right:0;border-radius:0 3px 3px 0}
+.freeTextResizeHandle:hover{background:#fff0b5}
