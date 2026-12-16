@@ -1031,7 +1031,7 @@ export default function App() {
                       <span className="toolDivider"/>
                       <button type="button" className={timelineTool==='select'?'toolActive':''} title="Ferramenta de seleção" onClick={()=>setTimelineTool('select')}><MousePointer2 size={16}/></button>
                       <button type="button" className={timelineTool==='split'?'toolActive':''} title="Ferramenta de divisão: clique na posição desejada" onClick={()=>setTimelineTool('split')}><SplitIcon size={16}/></button>
-                      <button type="button" title="Dividir clipe no cursor" disabled={clipActionBusy || playheadTime < 5 || playheadTime > duration - 5} onClick={splitSelectedClip}><Scissors size={16}/></button>
+                      <button type="button" title="Dividir clipe no cursor" disabled={clipActionBusy || playheadTime < Number(trimStart||0)+5 || playheadTime > duration-Number(trimEnd||0)-5} onClick={splitSelectedClip}><Scissors size={16}/></button>
                       <span className="toolDivider"/>
                       <button type="button" title="Desfazer última alteração" disabled={!editHistoryRef.current.past.length} onClick={undoTimelineEdit}><Undo2 size={16}/></button>
                       <button type="button" title="Refazer alteração" disabled={!editHistoryRef.current.future.length} onClick={redoTimelineEdit}><Redo2 size={16}/></button>
