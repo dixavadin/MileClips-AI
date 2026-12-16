@@ -379,8 +379,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     rows = []
     for item in items:
         text = item["text"].replace("{", "(").replace("}", ")").replace("\\", "").replace("\r", "").replace("\n", r"\N")
+        style = item.get("style") or {}
+        font_size = max(12, min(96, int(style.get("font_size", 30) or 30)))
+        font_name = str(style.get("font_family", "Arial"))[:48].replace(",", "")
+        color = str(style.get("color", "#FFFFFF"))
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color): color = "#FFFFFF"
+        red, green, blue = color[1:3], color[3:5], color[5:7]
+        override = f"{{\\fs{font_size}\\fn{font_name}\\c&H00{blue}{green}{red}&}}"
         if text:
-            rows.append(f"Dialogue: 0,{ass_time(item['start'])},{ass_time(item['end'])},Default,,0,0,0,,{text}")
+            rows.append(f"Dialogue: 0,{ass_time(item['start'])},{ass_time(item['end'])},Default,,0,0,0,,{override}{text}")
     path.write_text(header + "\n".join(rows), encoding="utf-8")
 
 
@@ -978,7 +985,7 @@ def render_final_project(job_id: str, settings: dict):
         transcript = [
             {"start": float(item["start"]) + float(original_clip["start"]),
              "end": float(item["end"]) + float(original_clip["start"]),
-             "text": str(item.get("text", ""))}
+             "text": str(item.get("text", "")), "style": item.get("style", {})}
             for item in metadata.get("subtitles", []) if str(item.get("text", "")).strip()
         ]
         music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
@@ -1171,7 +1178,16 @@ def update_output_captions(filename: str, payload: dict):
         if len(text) > 500:
             raise HTTPException(400, "Cada bloco de legenda deve ter até 500 caracteres.")
         original = data["subtitles"][index]
-        cleaned.append({"start": original["start"], "end": original["end"], "text": text})
+        style = item.get("style", original.get("style", {}))
+        if not isinstance(style, dict): raise HTTPException(400, "Estilo de legenda inválido.")
+        font_size = int(style.get("font_size", 30) or 30)
+        color = str(style.get("color", "#FFFFFF"))
+        font_family = str(style.get("font_family", "Arial"))[:48]
+        if not 12 <= font_size <= 96: raise HTTPException(400, "O tamanho da fonte deve ficar entre 12 e 96.")
+        if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color): raise HTTPException(400, "A cor da legenda deve estar no formato HEX.")
+        if not re.fullmatch(r"[A-Za-z0-9 ._-]+", font_family): raise HTTPException(400, "Família de fonte inválida.")
+        cleaned.append({"start": original["start"], "end": original["end"], "text": text,
+                        "style": {"font_size": font_size, "color": color.upper(), "font_family": font_family}})
     if payload.get("subtitles_only") is True:
         data["subtitles"] = cleaned
         data["captions_pending_render"] = True
