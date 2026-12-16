@@ -317,3 +317,16 @@
 @media(max-width:560px){.timelineEditActions{margin-left:0;justify-content:stretch}.timelineEditActions button{flex:1}.timelineEditActions>span{width:100%}}
 
 .timelineRuler{cursor:pointer;user-select:none}.timelineRuler:focus-visible{outline:2px solid #9d8aff;outline-offset:2px}
+
+/* Color correction and audio mixer controls */
+.colorScrubRow,
+.audioMixScrubRow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.audioMixScrubRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.colorScrubRow label,
+.audioMixScrubRow label { min-width: 0; }
+.colorScrubRow input[type="range"],
+.audioMixScrubRow input[type="range"] { min-width: 70px; width: 100%; }
+@media (max-width: 760px) {
+  .colorScrubRow,
+  .audioMixScrubRow { grid-template-columns: 1fr; }
+}
