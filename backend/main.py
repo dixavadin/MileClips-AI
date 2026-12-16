@@ -445,7 +445,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         video_fades.append(f"fade=t=out:st={start_at:.3f}:d={amount:.3f}:color=black")
         audio_fades.append(f"afade=t=out:st={start_at:.3f}:d={amount:.3f}")
     color_filter = f",eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}"
-    video_filter = video_graph + color_filter + ("," + ",".join(video_fades) if video_fades else "") + "[v]"
+    video_filter = video_graph + color_filter + ("," + ",".join(video_fades) if video_fades else "") + ",format=yuv420p[v]"
 
     command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
     has_music = bool(music and music.exists())
@@ -1048,10 +1048,24 @@ def render_final_project(job_id: str, settings: dict):
     audio_asset = next(iter(folder.glob("audio.*")), None) if folder.exists() else None
     if audio_asset and audio_asset.is_file():
         mixed_path = final_path.with_name(final_path.stem + "_audio.mp4")
-        run(["ffmpeg", "-y", "-i", str(final_path), "-stream_loop", "-1", "-i", str(audio_asset),
-             "-filter_complex", "[1:a]volume=0.18,aresample=async=1:first_pts=0[a]",
-             "-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
-             "-shortest", "-movflags", "+faststart", str(mixed_path)], timeout=7200)
+        audio_offset = max(0.0, float(settings.get("audio_offset", 0) or 0))
+        audio_volume = max(0.0, min(2.0, float(settings.get("audio_volume", 0.18) or 0)))
+        audio_muted = bool(settings.get("audio_muted", False))
+        if audio_muted:
+            shutil.copy2(final_path, mixed_path)
+        else:
+            delay_ms = int(audio_offset * 1000)
+            mix_filter = (
+                f"[0:a]aresample=async=1:first_pts=0,volume=1.0[original];"
+                f"[1:a]aresample=async=1:first_pts=0,volume={audio_volume:.3f},"
+                f"adelay={delay_ms}|{delay_ms}[music];"
+                "[original][music]amix=inputs=2:duration=first:dropout_transition=2,"
+                "alimiter=limit=0.95[mix]"
+            )
+            run(["ffmpeg", "-y", "-i", str(final_path), "-stream_loop", "-1", "-i", str(audio_asset),
+                 "-filter_complex", mix_filter,
+                 "-map", "0:v:0", "-map", "[mix]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                 "-shortest", "-movflags", "+faststart", str(mixed_path)], timeout=7200)
         mixed_path.replace(final_path)
     if not final_path.is_file() or final_path.stat().st_size <= 0:
         raise RuntimeError("O FFmpeg não gerou um arquivo final válido.")
@@ -1073,7 +1087,10 @@ def render_project(job_id: str, payload: dict, background_tasks: BackgroundTasks
         raise HTTPException(409, "Não há cortes ativos.")
     if any(not data.get("approved", False) for _, data in active):
         raise HTTPException(409, "Confirme todos os cortes ativos antes de montar o vídeo final.")
-    settings = {"transition": payload.get("transition", "cut")}
+    settings = {"transition": payload.get("transition", "cut"),
+                "audio_offset": payload.get("audio_offset", 0),
+                "audio_volume": payload.get("audio_volume", 0.18),
+                "audio_muted": payload.get("audio_muted", False)}
     if settings["transition"] not in FINAL_TRANSITIONS:
         raise HTTPException(400, "Transição não reconhecida.")
     state_path = OUTPUT / f"{job_id}_final_status.json"
@@ -1221,7 +1238,12 @@ def update_output_captions(filename: str, payload: dict):
         if not 12 <= font_size <= 96: raise HTTPException(400, "O tamanho da fonte deve ficar entre 12 e 96.")
         if not re.fullmatch(r"#[0-9A-Fa-f]{6}", color): raise HTTPException(400, "A cor da legenda deve estar no formato HEX.")
         if not re.fullmatch(r"[A-Za-z0-9 ._-]+", font_family): raise HTTPException(400, "Família de fonte inválida.")
-        cleaned.append({"start": original["start"], "end": original["end"], "text": text,
+        cue_start = float(item.get("start", original["start"]))
+        cue_end = float(item.get("end", original["end"]))
+        clip_duration = float(data["clip"]["end"]) - float(data["clip"]["start"])
+        if cue_start < 0 or cue_end <= cue_start or cue_end > clip_duration:
+            raise HTTPException(400, "Tempo da legenda inválido ou fora do corte.")
+        cleaned.append({"start": round(cue_start, 3), "end": round(cue_end, 3), "text": text,
                         "style": {"font_size": font_size, "color": color.upper(), "font_family": font_family}})
     if payload.get("subtitles_only") is True:
         data["subtitles"] = cleaned
