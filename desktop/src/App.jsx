@@ -13,6 +13,8 @@ export default function App() {
   const [file, setFile] = useState(null);
   const [youtubeCookiesStatus, setYoutubeCookiesStatus] = useState('Verificando autenticação opcional...');
   const [youtubeCookiesBusy, setYoutubeCookiesBusy] = useState(false);
+  const [youtubeBrowser, setYoutubeBrowser] = useState('edge');
+  const [youtubeBrowserBusy, setYoutubeBrowserBusy] = useState(false);
   const [count, setCount] = useState(5);
   const [generationMode, setGenerationMode] = useState('automatic');
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -133,6 +135,32 @@ export default function App() {
         : 'Cookies não configurados (opcional).'))
       .catch(() => setYoutubeCookiesStatus('Não foi possível verificar os cookies locais.'));
   }, []);
+  useEffect(() => {
+    fetch(API + '/settings/youtube-browser')
+      .then((response) => response.json())
+      .then((data) => { if (data.browser === 'edge' || data.browser === 'chrome') setYoutubeBrowser(data.browser); })
+      .catch(() => {});
+  }, []);
+
+  const connectYoutubeBrowser = async () => {
+    setYoutubeBrowserBusy(true);
+    setError('');
+    try {
+      const saved = await fetch(API + '/settings/youtube-browser', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ browser: youtubeBrowser })
+      });
+      const result = await saved.json();
+      if (!saved.ok) throw new Error(result.detail || 'Não foi possível salvar o navegador.');
+      if (!window.mileclips?.openYoutubeLogin) throw new Error('Abra o MileClips pela versão desktop para conectar o navegador.');
+      await window.mileclips.openYoutubeLogin(youtubeBrowser);
+      setYoutubeCookiesStatus(`YouTube aberto no ${youtubeBrowser === 'edge' ? 'Microsoft Edge' : 'Google Chrome'}. Entre na sua conta e depois feche o navegador antes de iniciar o download.`);
+    } catch (err) {
+      setError(err?.message || 'Não foi possível abrir o YouTube.');
+    } finally {
+      setYoutubeBrowserBusy(false);
+    }
+  };
 
   const uploadYoutubeCookies = async (selectedFile) => {
     if (!selectedFile) return;
@@ -975,21 +1003,37 @@ export default function App() {
               <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.035)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                   <div>
-                    <b style={{ fontSize: 12 }}>Autenticação opcional do YouTube</b>
+                    <b style={{ fontSize: 12 }}>Conectar conta do YouTube</b>
                     <small style={{ display: 'block', opacity: 0.7, marginTop: 4 }}>{youtubeCookiesStatus}</small>
                   </div>
-                  <label style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
-                    {youtubeCookiesBusy ? 'Aguarde...' : 'Selecionar cookies.txt'}
-                    <input type="file" accept=".txt,text/plain" disabled={youtubeCookiesBusy}
-                      style={{ display: 'block', maxWidth: 190, fontSize: 11, marginTop: 5 }}
-                      onChange={(event) => { uploadYoutubeCookies(event.target.files?.[0]); event.target.value = ''; }} />
-                  </label>
-                  <button type="button" className="paste" disabled={youtubeCookiesBusy}
-                    onClick={clearYoutubeCookies}>Remover</button>
+                  <select value={youtubeBrowser} disabled={youtubeBrowserBusy}
+                    onChange={(event) => setYoutubeBrowser(event.target.value)}
+                    style={{ minWidth: 145, padding: '8px 10px', borderRadius: 8 }}>
+                    <option value="edge">Microsoft Edge</option>
+                    <option value="chrome">Google Chrome</option>
+                  </select>
+                  <button type="button" className="paste" disabled={youtubeBrowserBusy}
+                    onClick={connectYoutubeBrowser}>
+                    {youtubeBrowserBusy ? 'Abrindo...' : 'Conectar ao YouTube'}
+                  </button>
                 </div>
                 <small style={{ display: 'block', opacity: 0.65, marginTop: 8 }}>
-                  Arquivo Netscape cookies.txt. Ele fica salvo somente no perfil local do MileClips, fora da pasta do projeto.
+                  Entre normalmente na sua conta Google no navegador escolhido. Depois, feche o navegador antes de baixar para liberar o acesso seguro aos cookies locais. A senha não é armazenada pelo MileClips.
                 </small>
+                <details style={{ marginTop: 10 }}>
+                  <summary style={{ cursor: 'pointer', fontSize: 11, opacity: 0.75 }}>Opção avançada: importar cookies.txt</summary>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+                    <label style={{ cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>
+                      {youtubeCookiesBusy ? 'Aguarde...' : 'Selecionar cookies.txt'}
+                      <input type="file" accept=".txt,text/plain" disabled={youtubeCookiesBusy}
+                        style={{ display: 'block', maxWidth: 190, fontSize: 11, marginTop: 5 }}
+                        onChange={(event) => { uploadYoutubeCookies(event.target.files?.[0]); event.target.value = ''; }} />
+                    </label>
+                    <button type="button" className="paste" disabled={youtubeCookiesBusy}
+                      onClick={clearYoutubeCookies}>Remover cookies importados</button>
+                  </div>
+                  <small style={{ display: 'block', opacity: 0.65, marginTop: 6 }}>Se houver cookies.txt importado, ele terá prioridade sobre a sessão do navegador.</small>
+                </details>
               </div>
               <div className="or"><span />OU<span /></div>
               <label className="fileDrop">
