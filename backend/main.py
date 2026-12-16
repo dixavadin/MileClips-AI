@@ -58,7 +58,7 @@ def cleanup_job_temp_files(job_id: str, job: dict):
 class ProcessRequest(BaseModel):
     source: Optional[str] = None
     file_name: Optional[str] = None
-    clips: int = Field(default=5, ge=1, le=20)
+    clips: int = Field(default=5, ge=1, le=10)
     captions: bool = True
     face_tracking: bool = True
     music: bool = False
@@ -744,7 +744,7 @@ def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
     if job.get("status") != "review_required":
         raise HTTPException(409, "Este projeto não está aguardando seleção.")
     clips = payload.get("clips")
-    if not isinstance(clips, list) or not clips or len(clips) > 20:
+    if not isinstance(clips, list) or not clips or len(clips) > 10:
         raise HTTPException(400, "Lista de cortes inválida.")
     if len(clips) != job.get("requested_clips"):
         raise HTTPException(400, "A quantidade de cortes enviados difere da quantidade solicitada.")
