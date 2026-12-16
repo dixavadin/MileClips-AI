@@ -1284,6 +1284,7 @@ def split_output_clip(filename: str, payload: dict):
         path.name.replace(".captions.json", ".mp4")
         for path in sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
         if path.name != metadata_path.name
+        and path.name.replace(".captions.json", ".mp4") not in new_names
     ]
     if filename in current_order:
         at = current_order.index(filename)
