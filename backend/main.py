@@ -1225,6 +1225,75 @@ def update_output_captions(filename: str, payload: dict):
     return {"message": "Edição salva. As alterações serão aplicadas na exportação final.",
             "pending_render": True, "saved": True, "subtitles": cleaned}
 
+@app.post("/outputs/{filename}/split")
+def split_output_clip(filename: str, payload: dict):
+    output = get_output_file(filename)
+    metadata_path = output.with_suffix(".captions.json")
+    data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    base_clip = data.get("base_clip", data.get("clip", {}))
+    source = Path(data.get("source", "")).resolve()
+    if not source.is_file() or not any(source == root or root in source.parents for root in (INPUTS.resolve(),)):
+        raise HTTPException(400, "Vídeo original deste corte não está disponível.")
+    start, end = float(base_clip["start"]), float(base_clip["end"])
+    split_at = float(payload.get("split_at", 0) or 0)
+    if split_at < 5 or end - split_at < 5:
+        raise HTTPException(400, "O ponto de divisão precisa deixar pelo menos 5 segundos em cada parte.")
+    absolute_split = start + split_at
+    if absolute_split >= end - 5:
+        raise HTTPException(400, "Ponto de divisão inválido.")
+    job_id = str(data.get("job_id", ""))
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Projeto inválido.")
+    existing = [int(match.group(1)) for path in OUTPUT.glob(f"{job_id}_corte_*.captions.json")
+                if (match := re.search(r"_corte_(\d+)\.captions\.json$", path.name))]
+    next_index = max(existing, default=0) + 1
+    original_subtitles = data.get("subtitles", [])
+    parts = [(start, absolute_split), (absolute_split, end)]
+    new_names = []
+    for part_index, (part_start, part_end) in enumerate(parts):
+        clip_number = next_index + part_index
+        new_name = f"{job_id}_corte_{clip_number:02d}.mp4"
+        new_path = OUTPUT / new_name
+        part_clip = {**base_clip, "start": part_start, "end": part_end}
+        relative_subtitles = []
+        absolute_subtitles = []
+        for cue in original_subtitles:
+            cue_start = start + float(cue.get("start", 0))
+            cue_end = start + float(cue.get("end", 0))
+            if cue_start >= part_end or cue_end <= part_start:
+                continue
+            clipped_start, clipped_end = max(cue_start, part_start), min(cue_end, part_end)
+            cue_copy = {**cue, "start": round(clipped_start - part_start, 3),
+                        "end": round(clipped_end - part_start, 3)}
+            relative_subtitles.append(cue_copy)
+            absolute_subtitles.append({**cue_copy, "start": clipped_start, "end": clipped_end})
+        render_clip(source, part_clip, new_path, data["info"], False, absolute_subtitles,
+                    None, bool(data.get("face_tracking", True)), edit_settings={})
+        new_metadata = {**data, "clip": part_clip, "base_clip": part_clip,
+                        "subtitles": relative_subtitles, "approved": False, "deleted": False,
+                        "edit_settings": {"fade_in": 0, "fade_out": 0, "trim_start": 0,
+                                          "trim_end": 0, "transition_after": "cut"},
+                        "captions_pending_render": True}
+        new_path.with_suffix(".captions.json").write_text(
+            json.dumps(new_metadata, ensure_ascii=False), encoding="utf-8")
+        new_names.append(new_name)
+    data["deleted"] = True
+    metadata_path.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    order_path = OUTPUT / f"{job_id}_order.json"
+    current_order = json.loads(order_path.read_text(encoding="utf-8")) if order_path.is_file() else [
+        path.name.replace(".captions.json", ".mp4")
+        for path in sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
+        if path.name != metadata_path.name
+    ]
+    if filename in current_order:
+        at = current_order.index(filename)
+        current_order[at:at + 1] = new_names
+    else:
+        current_order.extend(new_names)
+    order_path.write_text(json.dumps(current_order), encoding="utf-8")
+    return {"clips": new_names, "message": "Corte dividido em duas partes. Confirme a nova edição antes de exportar."}
+
+
 @app.get("/outputs/{filename}")
 def preview_output(filename: str):
     path = get_output_file(filename)
