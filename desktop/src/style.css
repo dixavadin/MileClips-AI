@@ -348,3 +348,19 @@
 .captionTimingControls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
 .captionTimingControls label{display:grid;gap:5px;color:#aeb8ce;font-size:10px}
 .captionTimingControls input{width:100%;height:34px;padding:0 9px;border:1px solid #39445f;border-radius:7px;background:#0a111e;color:#f2f4fb;font:inherit;font-size:11px}
+
+
+/* Manual/automatic clip generation */
+.generateGroup { display: flex; flex-direction: column; gap: 10px; }
+.generationModeChoices { display: flex; gap: 8px; }
+.generationModeChoices button { flex: 1; border: 1px solid var(--border, rgba(255,255,255,.14)); background: rgba(255,255,255,.035); color: inherit; border-radius: 9px; padding: 10px 14px; font-weight: 650; cursor: pointer; }
+.generationModeChoices button.selected { border-color: var(--accent, #8b5cf6); background: rgba(139,92,246,.16); color: #fff; }
+.generationModeChoices button:disabled { opacity: .5; cursor: not-allowed; }
+.manualCutsModal { width: min(560px, calc(100vw - 32px)); max-height: min(82vh, 760px); overflow: auto; }
+.manualCutsList { display: flex; flex-direction: column; gap: 10px; margin: 18px 0; }
+.manualCutRow { display: grid; grid-template-columns: 72px 1fr 18px 1fr; align-items: end; gap: 10px; padding: 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 10px; background: rgba(255,255,255,.025); }
+.manualCutRow > b { align-self: center; font-size: 13px; }
+.manualCutRow > span { align-self: center; opacity: .65; text-align: center; }
+.manualCutRow label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: rgba(255,255,255,.7); }
+.manualCutRow input { min-width: 0; width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,.15); border-radius: 7px; padding: 9px 10px; background: rgba(0,0,0,.2); color: inherit; font: inherit; }
+@media (max-width: 520px) { .manualCutRow { grid-template-columns: 1fr 1fr; } .manualCutRow > b { grid-column: 1 / -1; } .manualCutRow > span { display: none; } }
