@@ -318,7 +318,7 @@ def make_caption_cues(transcript: list[dict], max_line_chars: int = 32) -> list[
                 for offset in range(0, len(lines), 2):
                     cues.append({
                         "start": float(segment["start"]), "end": float(segment["end"]),
-                        "text": "\n".join(lines[offset:offset + 2])
+                        "text": "\n".join(lines[offset:offset + 2]), "style": segment.get("style", {})
                     })
             continue
 
@@ -334,7 +334,7 @@ def make_caption_cues(transcript: list[dict], max_line_chars: int = 32) -> list[
                 cues.append({
                     "start": max(0.0, float(cue_start)),
                     "end": max(float(cue_start) + 0.08, float(cue_end)),
-                    "text": "\n".join(group)
+                    "text": "\n".join(group), "style": segment.get("style", {})
                 })
             group, line, line_count = [], "", 1
             cue_start = cue_end = None
