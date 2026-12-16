@@ -630,6 +630,39 @@ def music_list():
     return {"tracks": [path.name for path in MUSIC.iterdir() if path.suffix.lower() in (".mp3", ".wav", ".m4a")]}
 
 
+@app.post("/settings/youtube-browser/verify")
+def verify_youtube_browser():
+    browser = get_youtube_browser()
+    command = [
+        sys.executable, "-m", "yt_dlp",
+        "--cookies-from-browser", browser,
+        "--flat-playlist", "--playlist-end", "1",
+        "--dump-single-json", "--no-warnings",
+        "https://www.youtube.com/feed/history"
+    ]
+    try:
+        output = run(command, timeout=60)
+        payload = json.loads(output.strip().splitlines()[-1])
+        if payload.get("_type") not in ("playlist", "multi_video", None):
+            raise RuntimeError("O YouTube não confirmou uma sessão autenticada.")
+        return {"connected": True, "browser": browser,
+                "message": "Conectado ao YouTube."}
+    except Exception as exc:
+        detail = str(exc)
+        lowered = detail.lower()
+        if "could not copy chrome cookie database" in lowered or "permissionerror" in lowered:
+            message = ("Não foi possível ler os cookies porque o navegador está bloqueando o arquivo. "
+                       "Feche todas as janelas do navegador e também os processos em segundo plano; "
+                       "depois tente verificar novamente.")
+        elif "failed to decrypt" in lowered or "decrypt" in lowered:
+            message = ("O Windows não permitiu descriptografar os cookies deste navegador. "
+                       "Use a opção avançada para importar cookies.txt ou tente outro navegador.")
+        else:
+            message = ("Não foi possível confirmar a autenticação. Entre no YouTube pelo navegador "
+                       "selecionado, feche-o completamente e tente novamente. Detalhe: " + detail[-700:])
+        raise HTTPException(400, message) from exc
+
+
 @app.get("/settings/youtube-browser")
 def youtube_browser_status():
     return {"browser": get_youtube_browser(), "message": "Sessão do navegador selecionada para autenticação."}
