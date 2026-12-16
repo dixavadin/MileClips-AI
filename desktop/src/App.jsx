@@ -52,6 +52,7 @@ export default function App() {
   const [trimEnd, setTrimEnd] = useState(0);
   const [selectionRange, setSelectionRange] = useState(null);
   const timelineDragRef = useRef(null);
+  const editHistoryRef = useRef({ past: [], future: [] });
   const [transitionByClip, setTransitionByClip] = useState({});
   const [copiedEditSettings, setCopiedEditSettings] = useState(null);
   const [aiEditInstruction, setAiEditInstruction] = useState('');
@@ -466,6 +467,31 @@ export default function App() {
     finally { setAiEditBusy(false); }
   };
 
+  const pushEditHistory = () => {
+    const history = editHistoryRef.current;
+    history.past.push({ trimStart, trimEnd, fadeIn, fadeOut });
+    if (history.past.length > 50) history.past.shift();
+    history.future = [];
+  };
+  const undoTimelineEdit = () => {
+    const history = editHistoryRef.current;
+    if (!history.past.length) return;
+    history.future.push({ trimStart, trimEnd, fadeIn, fadeOut });
+    const previous = history.past.pop();
+    setTrimStart(previous.trimStart); setTrimEnd(previous.trimEnd);
+    setFadeIn(previous.fadeIn); setFadeOut(previous.fadeOut);
+    setProjectEditsConfirmed(false);
+  };
+  const redoTimelineEdit = () => {
+    const history = editHistoryRef.current;
+    if (!history.future.length) return;
+    history.past.push({ trimStart, trimEnd, fadeIn, fadeOut });
+    const next = history.future.pop();
+    setTrimStart(next.trimStart); setTrimEnd(next.trimEnd);
+    setFadeIn(next.fadeIn); setFadeOut(next.fadeOut);
+    setProjectEditsConfirmed(false);
+  };
+
   const handleTimelinePointerDown = (event, item) => {
     if (timelineTrackLocked) return;
     const bounds = event.currentTarget.getBoundingClientRect();
@@ -480,11 +506,12 @@ export default function App() {
     timelineDragRef.current = null;
     const bounds = event.currentTarget.getBoundingClientRect();
     const ratioAt = x => Math.max(0, Math.min(1, (x - bounds.left) / Math.max(1, bounds.width)));
+    const snap = value => timelineSnap ? Math.round(value * 2) / 2 : value;
     const first = ratioAt(drag.startX), last = ratioAt(event.clientX);
     setPreviewClipIndex(item.index);
     if (timelineTool === 'select' && Math.abs(event.clientX - drag.startX) > 5) {
-      const start = Math.min(first, last) * item.duration;
-      const end = Math.max(first, last) * item.duration;
+      const start = snap(Math.min(first, last) * item.duration);
+      const end = snap(Math.max(first, last) * item.duration);
       if (end - start >= 0.3) {
         setSelectionRange({ clipName: item.clip.name, start, end });
         setTrimStart(Number(start.toFixed(2)));
@@ -496,7 +523,7 @@ export default function App() {
         return;
       }
     }
-    const seekTo = ratioAt(event.clientX) * item.duration;
+    const seekTo = snap(ratioAt(event.clientX) * item.duration);
     setPlayheadTime(seekTo);
     if (previewVideoRef.current) previewVideoRef.current.currentTime = seekTo;
   };
@@ -571,7 +598,7 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut' } })
+        body: JSON.stringify({ subtitles: captionDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled } })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
@@ -956,7 +983,7 @@ export default function App() {
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
                   previewUrl ? <>
                     <video ref={previewVideoRef} className="previewVideo" key={job.clips[previewClipIndex]?.name}
-                      src={previewUrl} controls playsInline preload="metadata"
+                      src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled || !!audioPreviewUrl}
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
                       onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (previewVideoRef.current?.currentTime || 0) % audio.duration : (previewVideoRef.current?.currentTime || 0); audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
@@ -1002,8 +1029,8 @@ export default function App() {
                       <button type="button" className={timelineTool==='split'?'toolActive':''} title="Ferramenta de divisão: clique na posição desejada" onClick={()=>setTimelineTool('split')}><SplitIcon size={16}/></button>
                       <button type="button" title="Dividir clipe no cursor" disabled={clipActionBusy || playheadTime < 5 || playheadTime > duration - 5} onClick={splitSelectedClip}><Scissors size={16}/></button>
                       <span className="toolDivider"/>
-                      <button type="button" title="Desfazer ajustes do corte" onClick={()=>{setTrimStart(0);setTrimEnd(0);setFadeIn(0);setFadeOut(0);}}><Undo2 size={16}/></button>
-                      <button type="button" title="Refazer usando ajustes copiados" disabled={!copiedEditSettings} onClick={()=>{setTrimStart(copiedEditSettings.trim_start);setTrimEnd(copiedEditSettings.trim_end);setFadeIn(copiedEditSettings.fade_in);setFadeOut(copiedEditSettings.fade_out);}}><Redo2 size={16}/></button>
+                      <button type="button" title="Desfazer última alteração" disabled={!editHistoryRef.current.past.length} onClick={undoTimelineEdit}><Undo2 size={16}/></button>
+                      <button type="button" title="Refazer alteração" disabled={!editHistoryRef.current.future.length} onClick={redoTimelineEdit}><Redo2 size={16}/></button>
                       <button type="button" title="Excluir corte selecionado" onClick={()=>{if(window.confirm('Excluir este corte do projeto? O arquivo original será preservado até a limpeza confirmada.'))saveClipState({deleted:true});}}><Trash2 size={16}/></button>
                     </div>
                     <div className="timelineAssetTools">
@@ -1040,16 +1067,16 @@ export default function App() {
                     </div>
                     <div className="timelineTrackRow audioTimelineRow"><div className="trackLabel"><AudioLines size={13}/><b>ÁUDIO</b></div><label className={'audioAssetLane '+(audioFile?'hasAsset':'')}><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/><AudioLines size={14}/><span>{audioFile?audioFile.name:'Adicionar música ou áudio local'}</span></label></div>
                     <div className="timelineScrubRow">
-                      <label>IN <input type="range" min="0" max={Math.max(0,duration-5-Number(trimEnd||0))} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-5-Number(trimEnd||0)))} onChange={(e)=>{setTrimStart(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
-                      <label>OUT <input type="range" min="0" max={Math.max(0,duration-5-Number(trimStart||0))} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-5-Number(trimStart||0)))} onChange={(e)=>{setTrimEnd(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
+                      <label>IN <input type="range" min="0" max={Math.max(0,duration-5-Number(trimEnd||0))} step="0.1" value={Math.min(Number(trimStart||0),Math.max(0,duration-5-Number(trimEnd||0)))} onChange={(e)=>{pushEditHistory();setTrimStart(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimStart||0).toFixed(1)}s</b></label>
+                      <label>OUT <input type="range" min="0" max={Math.max(0,duration-5-Number(trimStart||0))} step="0.1" value={Math.min(Number(trimEnd||0),Math.max(0,duration-5-Number(trimStart||0)))} onChange={(e)=>{pushEditHistory();setTrimEnd(Number(e.target.value));setSelectionRange(null);setProjectEditsConfirmed(false);}}/><b>{Number(trimEnd||0).toFixed(1)}s</b></label>
                     </div>
                     <div className="timelineScrubRow fadeScrubRow">
-                      <label>FADE IN <input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
-                      <label>FADE OUT <input type="range" min="0" max="5" step="0.1" value={fadeOut} onChange={e=>{setFadeOut(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeOut).toFixed(1)}s</b></label>
+                      <label>FADE IN <input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{pushEditHistory();setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
+                      <label>FADE OUT <input type="range" min="0" max="5" step="0.1" value={fadeOut} onChange={e=>{pushEditHistory();setFadeOut(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeOut).toFixed(1)}s</b></label>
                     </div>
                     <div className="timelineEditActions">
                       {selectionRange && <span>Seleção: {selectionRange.start.toFixed(1)}s – {selectionRange.end.toFixed(1)}s</span>}
-                      <button type="button" className="editSecondary" onClick={()=>{setTrimStart(0);setTrimEnd(0);setFadeIn(0);setFadeOut(0);setSelectionRange(null);}}>Limpar ajustes</button>
+                      <button type="button" className="editSecondary" onClick={()=>{pushEditHistory();setTrimStart(0);setTrimEnd(0);setFadeIn(0);setFadeOut(0);setSelectionRange(null);setProjectEditsConfirmed(false);}}>Limpar ajustes</button>
                       <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} Salvar edição do corte</button>
                     </div>
                   </div>
