@@ -760,7 +760,7 @@ export default function App() {
     autoSelectionJob.current = null;
   };
 
-  const start = async (mode = generationMode) => {
+  const start = async () => {
     setError('');
     setBusy(true);
     setJob(null);
@@ -1037,7 +1037,7 @@ export default function App() {
             </div>
 
             <div className="generateGroup">
-              <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady} onClick={()=>generationMode==='manual'?setManualModalOpen(true):start('automatic')}>
+              <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady} onClick={()=>generationMode==='manual'?setManualModalOpen(true):start()}>
                 {busy || job?.status === 'processing' ? <Loader2 className="spin" /> : <Zap size={19} />}
                 {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'Gerar Cortes'}
                 <span>→</span>
@@ -1243,7 +1243,7 @@ export default function App() {
         <section className="captionModal manualCutsModal" role="dialog" aria-modal="true" aria-labelledby="manualCutsTitle">
           <div className="captionModalHead"><div><span className="fieldLabel">GERAÇÃO MANUAL</span><h2 id="manualCutsTitle">Definir tempos dos cortes</h2><p>Informe início e fim no formato minutos:segundos.</p></div><button type="button" className="modalClose" onClick={()=>setManualModalOpen(false)} aria-label="Fechar">×</button></div>
           <div className="manualCutsList">{Array.from({length:Number(count)},(_,index)=><div className="manualCutRow" key={index}><b>Corte {index+1}</b><label>De <input value={manualCutRanges[index]?.start||''} placeholder="0:05" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,start:event.target.value}:item))}/></label><span>à</span><label>Até <input value={manualCutRanges[index]?.end||''} placeholder="0:46" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,end:event.target.value}:item))}/></label></div>)}</div>
-          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start('manual');}}>Gerar cortes manuais</button></div>
+          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start();}}>Gerar cortes manuais</button></div>
         </section>
       </div>}
       {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
