@@ -52,6 +52,7 @@ export default function App() {
   const [trimEnd, setTrimEnd] = useState(0);
   const [selectionRange, setSelectionRange] = useState(null);
   const timelineDragRef = useRef(null);
+  const timelinePendingSeekRef = useRef(null);
   const editHistoryRef = useRef({ past: [], future: [] });
   const [transitionByClip, setTransitionByClip] = useState({});
   const [copiedEditSettings, setCopiedEditSettings] = useState(null);
@@ -512,12 +513,13 @@ export default function App() {
     if (timelineTool === 'select' && Math.abs(event.clientX - drag.startX) > 5) {
       const start = snap(Math.min(first, last) * item.duration);
       const end = snap(Math.max(first, last) * item.duration);
-      if (end - start >= 0.3) {
+      if (end - start >= 5) {
         setSelectionRange({ clipName: item.clip.name, start, end });
         setTrimStart(Number(start.toFixed(2)));
         setTrimEnd(Number((item.duration - end).toFixed(2)));
         setPlayheadTime(start);
-        if (previewVideoRef.current) previewVideoRef.current.currentTime = start;
+        timelinePendingSeekRef.current = { clipName: item.clip.name, time: start };
+        if (previewVideoRef.current && job?.clips?.[previewClipIndex]?.name === item.clip.name) previewVideoRef.current.currentTime = start;
         setProjectEditsConfirmed(false);
         setCaptionStatus('Trecho selecionado. Salve as alterações para aplicar o recorte.');
         return;
@@ -525,7 +527,8 @@ export default function App() {
     }
     const seekTo = snap(ratioAt(event.clientX) * item.duration);
     setPlayheadTime(seekTo);
-    if (previewVideoRef.current) previewVideoRef.current.currentTime = seekTo;
+    timelinePendingSeekRef.current = { clipName: item.clip.name, time: seekTo };
+    if (previewVideoRef.current && job?.clips?.[previewClipIndex]?.name === item.clip.name) previewVideoRef.current.currentTime = seekTo;
   };
 
   const splitSelectedClip = async () => {
@@ -989,7 +992,7 @@ export default function App() {
                       onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (previewVideoRef.current?.currentTime || 0) % audio.duration : (previewVideoRef.current?.currentTime || 0); audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
                       onPause={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
                       onEnded={() => { setVideoPlaying(false); previewAudioRef.current?.pause(); }}
-                      onLoadedMetadata={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
+                      onLoadedMetadata={(event) => { const pending=timelinePendingSeekRef.current; const clipName=job?.clips?.[previewClipIndex]?.name; if(pending && pending.clipName===clipName){event.currentTarget.currentTime=Math.min(pending.time,Math.max(0,event.currentTarget.duration||pending.time));timelinePendingSeekRef.current=null;} setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }} />
                     {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop />}
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
