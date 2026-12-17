@@ -1344,14 +1344,14 @@ def update_output_captions(filename: str, payload: dict):
         return {"message": "Texto livre salvo. Será aplicado somente na exportação final.",
                 "text_overlays": data.get("text_overlays", []), "saved": True}
     subtitles = payload.get("subtitles")
-    if not isinstance(subtitles, list) or len(subtitles) != len(data.get("subtitles", [])):
-        raise HTTPException(400, "A quantidade de blocos de legenda não pode ser alterada.")
+    if not isinstance(subtitles, list) or len(subtitles) > 500:
+        raise HTTPException(400, "A faixa aceita até 500 blocos de legenda.")
     cleaned = []
     for index, item in enumerate(subtitles):
         text = str(item.get("text", "")).strip()
         if len(text) > 500:
             raise HTTPException(400, "Cada bloco de legenda deve ter até 500 caracteres.")
-        original = data["subtitles"][index]
+        original = data.get("subtitles", [])[index] if index < len(data.get("subtitles", [])) else {"start": 0, "end": 2, "style": {}}
         style = item.get("style", original.get("style", {}))
         if not isinstance(style, dict): raise HTTPException(400, "Estilo de legenda inválido.")
         font_size = int(style.get("font_size", 66) or 30)
