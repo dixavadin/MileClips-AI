@@ -460,16 +460,14 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     transition_durations = {"cut": 0.0, "fade": 0.6, "soft": 1.2}
     fade_in = max(fade_in, transition_durations.get(edit_settings.get("transition_in", "cut"), 0.0))
     fade_out = max(fade_out, transition_durations.get(edit_settings.get("transition_out", "cut"), 0.0))
-    video_fades = []
+    # Fade In/Out afetam somente o áudio do corte, nunca a imagem.
     audio_fades = []
     if fade_in:
         amount = min(fade_in, clip_duration)
-        video_fades.append(f"fade=t=in:st=0:d={amount:.3f}:color=black")
         audio_fades.append(f"afade=t=in:st=0:d={amount:.3f}")
     if fade_out:
         amount = min(fade_out, clip_duration)
         start_at = max(0.0, clip_duration - amount)
-        video_fades.append(f"fade=t=out:st={start_at:.3f}:d={amount:.3f}:color=black")
         audio_fades.append(f"afade=t=out:st={start_at:.3f}:d={amount:.3f}")
     color_filter = f",eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}"
     if effect == "grayscale": color_filter += ",hue=s=0"
@@ -1375,7 +1373,8 @@ def update_output_captions(filename: str, payload: dict):
                                  "mute_original_audio": bool(settings.get("mute_original_audio", False)),
                                  "brightness": brightness, "contrast": contrast,
                                  "saturation": saturation, "original_volume": original_volume,
-                                 "music_volume": music_volume}
+                                 "music_volume": music_volume,
+                                 "effect": str(settings.get("effect", "none")) if str(settings.get("effect", "none")) in {"none", "grayscale", "sepia", "fade", "zoom", "slide"} else "none"}
     if "text_overlays" in payload:
         overlays = payload.get("text_overlays")
         if not isinstance(overlays, list) or len(overlays) > 100:
