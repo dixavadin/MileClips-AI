@@ -159,7 +159,7 @@
 .timelineTrackRow{grid-template-columns:82px minmax(0,1fr);gap:8px;margin:5px 0}
 .trackLabel{height:48px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:4px;padding-left:3px;color:#8993a1}
 .trackLabel>b{font-size:8px;letter-spacing:.8px}
-.trackIcons{display:flex;align-items:center;gap:5px}
+.trackIcons{display:flex;align-items:center;gap:3px;flex-wrap:wrap;max-width:82px}
 .trackIcons button{width:17px;height:16px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#929ba8;cursor:pointer}
 .trackIcons button:hover,.trackIcons button.trackIconOn{color:#d5c8ff}.trackIcons button:disabled{opacity:.3;cursor:not-allowed}
 .trackLane{border:0;border-radius:2px;background:#171b22;box-shadow:inset 0 0 0 1px #ffffff0b}
