@@ -161,7 +161,7 @@
 .trackLabel>b{font-size:8px;letter-spacing:.8px}
 .trackIcons{display:flex;align-items:center;gap:5px}
 .trackIcons button{width:17px;height:16px;display:grid;place-items:center;padding:0;border:0;background:transparent;color:#929ba8;cursor:pointer}
-.trackIcons button:hover,.trackIcons button.trackIconOn{color:#d5c8ff}
+.trackIcons button:hover,.trackIcons button.trackIconOn{color:#d5c8ff}.trackIcons button:disabled{opacity:.3;cursor:not-allowed}
 .trackLane{border:0;border-radius:2px;background:#171b22;box-shadow:inset 0 0 0 1px #ffffff0b}
 .videoLane{height:57px;overflow:hidden}
 .videoClipBlock{top:0!important;bottom:0!important;border:1px solid #087f7c;border-radius:3px;background:#075b5c;overflow:hidden;min-width:3px}
@@ -209,7 +209,7 @@
 .timelineAssetTools{display:flex;align-items:center;gap:3px}
 .timelineAssetTools label,.timelineAssetTools button{position:relative;width:29px;height:29px;display:grid;place-items:center;border:1px solid transparent;border-radius:5px;background:transparent;color:#b9c0ce;cursor:pointer}
 .timelineAssetTools label:hover,.timelineAssetTools button:hover{background:#3b414c;color:#fff}
-.timelineAssetTools input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.timelineAssetTools input:not(.hiddenAudioInput){position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .transitionPicker{display:flex;align-items:center;gap:10px;margin:7px 0 10px 90px;padding:8px 10px;border:1px solid #3d4260;border-radius:6px;background:#191e2c;color:#aeb8ce;font-size:9px}
 .transitionPicker select{height:27px;min-width:145px;border:1px solid #58627a;border-radius:4px;background:#252e40;color:#e2e8f5;padding:0 7px;font-size:9px}
 .audioTimelineRow .trackLabel{height:34px}
@@ -334,7 +334,7 @@
 /* Independent editable audio track and drag handles for subtitle blocks */
 .audioLane{position:relative;display:block;min-width:180px;height:38px;background:repeating-linear-gradient(90deg,#111a28 0,#111a28 38px,#151f30 39px,#151f30 40px);border:1px solid #26364b;border-radius:4px;overflow:hidden}
 .hiddenAudioInput{display:none}
-.audioImportPrompt{height:32px;margin:3px 8px;padding:0 10px;display:inline-flex;align-items:center;gap:6px;border:1px dashed #4b6580;border-radius:5px;background:#172438;color:#c4d6ee;font-size:10px;cursor:pointer}
+.audioEmptyLane{display:block;width:100%;height:100%;background:transparent}
 .audioAssetLane{position:absolute;top:3px;bottom:3px;display:flex;align-items:center;gap:7px;min-width:90px;height:auto;padding:0 9px;border:1px solid #36a887;border-radius:4px;background:linear-gradient(90deg,#145447,#1e7560);color:#e3fff5;font-size:9px;cursor:grab;touch-action:none;user-select:none}
 .audioAssetLane:active{cursor:grabbing}
 .audioAssetLane span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
