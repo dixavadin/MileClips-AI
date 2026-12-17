@@ -1442,7 +1442,7 @@ export default function App() {
                     <div className="timelineEditActions">
                       {selectionRange && <span>Seleção: {selectionRange.start.toFixed(1)}s – {selectionRange.end.toFixed(1)}s</span>}
                       <button type="button" className="editSecondary" onClick={clearClipAdjustments}>Limpar ajustes</button>
-                      <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} Salvar edição do corte</button>
+                      <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} Salvar</button>
                     </div>
                   </div>
                   <div className="timelineHint">Clique no clipe para posicionar o cursor. Na ferramenta Seleção, arraste sobre o clipe para marcar o trecho que deseja manter. Na ferramenta Divisão, posicione o cursor e use o botão de tesoura para criar dois clipes. Salve cada corte antes de confirmar o projeto.</div>
