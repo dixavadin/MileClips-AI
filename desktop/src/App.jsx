@@ -85,6 +85,7 @@ export default function App() {
   const [audioTrackOffset, setAudioTrackOffset] = useState(0);
   const [audioTrackVolume, setAudioTrackVolume] = useState(0.18);
   const [volumePopover, setVolumePopover] = useState(null);
+  const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
   const captionDragRef = useRef(null);
   const textOverlayDragRef = useRef(null);
   const audioDragRef = useRef(null);
@@ -1420,7 +1421,7 @@ export default function App() {
                     </div>
                     <div className="timelineTrackRow audioTimelineRow">
                       <div className="trackLabel"><div className="trackIcons">
-                        <div className="volumeControl"><button type="button" className="volumeIconButton" title="Volume da música" aria-label="Volume da música" aria-expanded={volumePopover==='music'} onClick={()=>setVolumePopover(v=>v==='music'?null:'music')}>{!audioTrackMuted&&audioTrackVolume>0?<Volume2 size={13}/>:<VolumeX size={13}/>}</button>{volumePopover==='music'&&<div className="volumePopover"><label>VOLUME DA MÚSICA <b>{Math.round(audioTrackVolume*100)}%</b></label><input type="range" min="0" max="1" step="0.01" value={audioTrackVolume} onChange={e=>setAudioTrackVolume(Number(e.target.value))}/><button type="button" className="volumeMuteText" onClick={()=>setAudioTrackMuted(v=>!v)}>{audioTrackMuted?'Ativar som':'Mutar'}</button></div>}</div><button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}><Minus size={13}/></button>
+                        <div className="volumeControl"><button type="button" className="volumeIconButton" title="Volume da música" aria-label="Volume da música" aria-expanded={volumePopover==='music'} onClick={()=>setVolumePopover(v=>v==='music'?null:'music')}>{!audioTrackMuted&&audioTrackVolume>0?<Volume2 size={13}/>:<VolumeX size={13}/>}</button>{volumePopover==='music'&&<div className="volumePopover"><label>VOLUME DA MÚSICA <b>{Math.round(audioTrackVolume*100)}%</b></label><input type="range" min="0" max="1" step="0.01" value={audioTrackVolume} onChange={e=>setAudioTrackVolume(Number(e.target.value))}/><button type="button" className="volumeMuteText" onClick={()=>setAudioTrackMuted(v=>!v)}>{audioTrackMuted?'Ativar som':'Mutar'}</button></div>}</div><button type="button" title="Editar áudio" aria-label="Editar áudio" onClick={()=>setAudioSettingsOpen(v=>!v)}><Pencil size={12}/></button><button type="button" title="Adicionar áudio" aria-label="Adicionar áudio" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><Plus size={12}/></button><button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackMuted(false);setAudioSettingsOpen(false);}}><Minus size={13}/></button>
                       </div><b>ÁUDIO</b></div>
                       <div className="trackLane audioLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>{setAudioFile(e.target.files?.[0]||null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}/>
@@ -1428,7 +1429,7 @@ export default function App() {
                         <div className="audioLanePlayhead" style={{left:playPercent+'%'}}/>
                       </div>
                     </div>
-                    {audioFile && <div className="timelineScrubRow audioMixScrubRow"><label>INÍCIO DA MÚSICA <input type="range" min="0" max={Math.max(0,totalDuration)} step="0.1" value={Math.min(audioTrackOffset,totalDuration)} onChange={e=>setAudioTrackOffset(Number(e.target.value))}/><b>{audioTrackOffset.toFixed(1)}s</b></label></div>}
+                    {audioFile && audioSettingsOpen && <div className="timelineScrubRow audioMixScrubRow"><label>INÍCIO DA MÚSICA <input type="range" min="0" max={Math.max(0,totalDuration)} step="0.1" value={Math.min(audioTrackOffset,totalDuration)} onChange={e=>setAudioTrackOffset(Number(e.target.value))}/><b>{audioTrackOffset.toFixed(1)}s</b></label></div>}
                     <div className="timelineScrubRow colorScrubRow">
                       <label>BRILHO <input type="range" min="-0.5" max="0.5" step="0.01" value={colorSettings.brightness} onChange={e=>{setColorSettings(v=>({...v,brightness:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.brightness).toFixed(2)}</b></label>
                       <label>CONTRASTE <input type="range" min="0.5" max="1.8" step="0.05" value={colorSettings.contrast} onChange={e=>{setColorSettings(v=>({...v,contrast:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.contrast).toFixed(2)}</b></label>
