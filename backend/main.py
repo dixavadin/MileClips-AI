@@ -941,6 +941,76 @@ def delete_project(job_id: str):
     return {"message": "Projeto e arquivos associados removidos.", "removed_files": removed_files}
 
 
+@app.post("/projects/{job_id}/clips")
+async def add_project_clip(job_id: str, file: UploadFile = File(...)):
+    if not re.fullmatch(r"[a-f0-9]{12}", job_id):
+        raise HTTPException(400, "Identificador de projeto inválido.")
+    suffix = Path(file.filename or "").suffix.lower()
+    if suffix not in (".mp4", ".mov", ".mkv", ".webm", ".m4v"):
+        raise HTTPException(400, "Envie um vídeo MP4, MOV, MKV, WEBM ou M4V.")
+    existing_metadata = sorted(OUTPUT.glob(f"{job_id}_corte_*.captions.json"))
+    used_indexes = []
+    for item in existing_metadata:
+        match = re.search(r"_corte_(\d{2})\.captions\.json$", item.name)
+        if match:
+            used_indexes.append(int(match.group(1)))
+    next_index = max(used_indexes, default=-1) + 1
+    if next_index > 99:
+        raise HTTPException(409, "O projeto atingiu o limite de 100 vídeos na timeline.")
+    project_dir = (INPUTS / job_id).resolve()
+    if project_dir.parent != INPUTS.resolve():
+        raise HTTPException(400, "Caminho de projeto inválido.")
+    project_dir.mkdir(parents=True, exist_ok=True)
+    source = project_dir / f"added_video_{next_index:02d}{suffix}"
+    temporary = source.with_suffix(source.suffix + ".tmp")
+    total = 0
+    try:
+        with temporary.open("wb") as target:
+            while True:
+                chunk = await file.read(1024 * 1024)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > 2 * 1024 * 1024 * 1024:
+                    raise HTTPException(413, "O vídeo excede o limite de 2 GB.")
+                target.write(chunk)
+        info = probe(temporary)
+        temporary.replace(source)
+        duration = float(info["duration"])
+        clip = {"start": 0.0, "end": duration, "text": Path(file.filename or "Novo vídeo").stem}
+        destination = OUTPUT / f"{job_id}_corte_{next_index:02d}.mp4"
+        shutil.copy2(source, destination)
+        metadata = {
+            "job_id": job_id, "source": str(source), "clip": clip, "base_clip": clip,
+            "info": info, "captions": True, "music": None, "face_tracking": False,
+            "subtitles": [], "text_overlays": [], "edit_settings": {},
+            "approved": False, "deleted": False, "added_to_timeline": True
+        }
+        destination.with_suffix(".captions.json").write_text(
+            json.dumps(metadata, ensure_ascii=False), encoding="utf-8"
+        )
+        order_path = OUTPUT / f"{job_id}_order.json"
+        order = json.loads(order_path.read_text(encoding="utf-8")) if order_path.is_file() else [
+            path.name.replace(".captions.json", ".mp4") for path in existing_metadata
+        ]
+        order.append(destination.name)
+        order_path.write_text(json.dumps(order), encoding="utf-8")
+        return {"clip": {"name": destination.name, "url": f"/outputs/{destination.name}",
+                         "download_url": f"/outputs/{destination.name}/download",
+                         "start": 0, "end": duration, "duration": round(duration, 2),
+                         "transcript": clip["text"], "viral_score": 0},
+                "message": "Vídeo adicionado à timeline. Ajustes, textos e legendas serão incluídos na exportação final."}
+    except HTTPException:
+        temporary.unlink(missing_ok=True)
+        raise
+    except Exception as exc:
+        temporary.unlink(missing_ok=True)
+        source.unlink(missing_ok=True)
+        (OUTPUT / f"{job_id}_corte_{next_index:02d}.mp4").unlink(missing_ok=True)
+        (OUTPUT / f"{job_id}_corte_{next_index:02d}.captions.json").unlink(missing_ok=True)
+        raise HTTPException(400, f"Não foi possível adicionar o vídeo: {exc}") from exc
+
+
 @app.get("/projects/{job_id}")
 def get_project(job_id: str):
     if not re.fullmatch(r"[a-f0-9]{12}", job_id):
