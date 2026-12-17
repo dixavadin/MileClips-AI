@@ -382,15 +382,19 @@ export default function App() {
   const reopenSavedProjectFor = async (projectId) => {
     if (!projectId) return;
     setProjectToLoad(projectId);
-    setProjectsBusy(true); setError('');
+    setProjectsBusy(true); setError(''); setPreviewUrl(''); setPreviewError('Abrindo projeto...'); setCaptionStatus('Carregando projeto...');
     try {
       const response = await fetch(API + '/projects/' + projectId);
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível abrir o projeto.');
+      if (!Array.isArray(data.clips)) throw new Error('O projeto retornou uma lista de cortes inválida.');
       setJob(data); setPreviewClipIndex(0); setPreviewCandidateId(null); setClipStates({}); setProjectEditsConfirmed(false); setConfirmingEdits(false); setIntroFile(null); setCreditsFile(null); setAudioFile(null);
       setFinalStatus(data.final_status || { status: 'not_started' });
       setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]);
       setCaptionStatus('Projeto carregado do armazenamento local.');
+      setFadeIn(0); setFadeOut(0); setTrimStart(0); setTrimEnd(0); setColorSettings({ brightness: 0, contrast: 1, saturation: 1 }); setAudioSettings({ original_volume: 1, music_volume: 0.12 });
+      setCaptionDrafts([]); setTextOverlayDrafts([]); setCaptionTimelineByClip({}); setTextOverlayTimelineByClip({}); setPreviewError(data.clips.length ? 'Carregando prévia do primeiro vídeo...' : 'Este projeto não possui cortes disponíveis.');
+      setActivePage('new');
     } catch (err) { setError(err.message); }
     finally { setProjectsBusy(false); }
   };
