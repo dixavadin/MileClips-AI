@@ -492,3 +492,6 @@
 .audioAssetLane{box-sizing:border-box}
 .audioAssetLane .audioResizeHandle{width:10px}
 .audioAssetLane .audioResizeHandle:hover{background:#bba7ff}
+
+.fadeTargetRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 12px;color:#aeb8cb;font-size:11px;font-weight:700}
+.fadeTargetRow select{min-width:190px;background:#111827;color:#e8edf7;border:1px solid #39445a;border-radius:6px;padding:7px 10px;font:inherit}
