@@ -457,3 +457,18 @@
 }
 .timelineTrackRow .trackLabel .trackIcons,
 .timelineTrackRow .trackLabel .volumeControl{order:1}
+
+
+/* Center adjustment names and the edit action buttons. */
+.timelineScrubRow.colorScrubRow label>span,
+.timelineScrubRow.fadeScrubRow label>span{
+  text-align:center !important;
+  justify-self:stretch !important;
+}
+.timelineEditActions{
+  display:flex !important;
+  justify-content:center !important;
+  align-items:center !important;
+  gap:10px !important;
+  flex-wrap:wrap !important;
+}
