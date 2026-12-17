@@ -829,6 +829,8 @@ export default function App() {
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setPreviewUrl('');
       setPreviewVersion((version) => version + 1);
+      // A confirmação do projeto passa a fazer parte do fluxo de Salvar.
+      await confirmProjectEdits();
     } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
     finally { setCaptionBusy(false); }
   };
@@ -1445,10 +1447,7 @@ export default function App() {
                       <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} Salvar</button>
                     </div>
                   </div>
-                  <div className="timelineHint">Clique no clipe para posicionar o cursor. Na ferramenta Seleção, arraste sobre o clipe para marcar o trecho que deseja manter. Na ferramenta Divisão, posicione o cursor e use o botão de tesoura para criar dois clipes. Salve cada corte antes de confirmar o projeto.</div>
-                  {job?.clips?.length > 0 && finalStatus.status !== 'completed' && <div className="timelineFooterActions">
-                    <button type="button" className="primaryButton confirmProjectEdits" disabled={projectEditsConfirmed || confirmingEdits || finalBusy || !job.clips.some(clip=>!clipStates[clip.name]?.deleted)} onClick={confirmProjectEdits}><CheckCircle2 size={16}/> {confirmingEdits?'CONFIRMANDO...':projectEditsConfirmed?'EDIÇÃO CONFIRMADA':'CONFIRMAR EDIÇÃO'}</button>
-                  </div>}
+                  <div className="timelineHint">Clique no clipe para posicionar o cursor. Na ferramenta Seleção, arraste sobre o clipe para marcar o trecho que deseja manter. Na ferramenta Divisão, posicione o cursor e use o botão de tesoura para criar dois clipes. Salve o corte para gravar os ajustes e confirmar o projeto.</div>
                 </section>;
               })()}
             </div>
