@@ -507,7 +507,7 @@ export default function App() {
       }
       const response = await fetch(API + '/projects/' + job.id + '/render', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: 'cut', audio: !!audioFile, audio_offset: audioTrackOffset, audio_volume: audioTrackVolume, audio_muted: audioTrackMuted })
+        body: JSON.stringify({ transition: 'cut', audio: !!audioFile, audio_offset: audioTrackOffset, audio_duration: audioTrackDuration, audio_volume: audioTrackVolume, audio_muted: audioTrackMuted })
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.detail || 'Não foi possível iniciar a exportação.');
@@ -699,7 +699,7 @@ export default function App() {
     if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
     captionDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (Math.abs(delta) < 0.35) {
+    if (drag.edge === 'move' && Math.abs(delta) < 0.35) {
       setSelectedCaption({ clipIndex: segment.index, clipName: segment.clip.name, index });
       setPreviewClipIndex(segment.index);
       return;
@@ -1408,7 +1408,7 @@ export default function App() {
                     <div className="timelineAssetTools"><input id="timeline-video-import" className="hiddenAudioInput" type="file" accept="video/*" disabled={additionalVideoBusy} onChange={event=>{const selected=event.target.files?.[0];if(selected)addVideoToProject(selected);event.target.value="";}}/>
                       <label title="Adicionar intro"><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/></label>
                       <label title="Adicionar créditos"><Video size={15}/><input type="file" accept="video/*" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/></label>
-                      <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/></label>
+                      <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0]||null;setAudioFile(file);setAudioTrackOffset(0);setAudioTrackDuration(file?Math.min(totalTimelineDurationRef.current,file.duration||totalTimelineDurationRef.current*0.45):0);setAudioTrackMuted(false);}}/></label>
                       <button type="button" title="Transições" onClick={()=>setShowTransitionPicker(v=>!v)}><SplitIcon size={15}/></button>
                     </div>
                     <div className="timelineZoom"><button type="button" title="Diminuir zoom" onClick={()=>setTimelineZoom(v=>Math.max(60,v-10))}><ZoomOut size={14}/></button><input aria-label="Zoom da timeline" type="range" min="60" max="180" step="10" value={timelineZoom} onChange={e=>setTimelineZoom(Number(e.target.value))}/><button type="button" title="Aumentar zoom" onClick={()=>setTimelineZoom(v=>Math.min(180,v+10))}><ZoomIn size={14}/></button></div>
