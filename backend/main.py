@@ -484,26 +484,27 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     filters = [video_filter]
     has_source_audio = bool(info.get("has_audio")) and not bool(edit_settings.get("mute_original_audio", False))
     if has_music and has_source_audio:
+        source_fades = ("," + ",".join(audio_fades)) if audio_fades else ""
         audio_graph = (
-            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}[a0];"
+            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}"
+            f"{source_fades}[a0];"
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={music_volume:.3f}[a1];"
             f"[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0,"
-            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS"
+            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
         )
     elif has_music:
         audio_graph = (
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,"
-            f"volume={music_volume:.3f},apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f}"
+            f"volume={music_volume:.3f},apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f}[a]"
         )
     elif has_source_audio:
         audio_graph = (
             f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
             f"volume={original_volume:.3f},asetpts=PTS-STARTPTS"
+            + ("," + ",".join(audio_fades) if audio_fades else "") + "[a]"
         )
     else:
         audio_graph = ""
-    if audio_graph:
-        audio_graph += ("," + ",".join(audio_fades) if audio_fades else "") + "[a]"
         filters.append(audio_graph)
     command += ["-t", str(clip_duration), "-filter_complex", ";".join(filters), "-map", "[v]"]
     if audio_graph:
