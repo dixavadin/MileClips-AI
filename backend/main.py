@@ -1208,6 +1208,7 @@ def render_final_project(job_id: str, settings: dict):
     if audio_asset and audio_asset.is_file():
         mixed_path = final_path.with_name(final_path.stem + "_audio.mp4")
         audio_offset = max(0.0, float(settings.get("audio_offset", 0) or 0))
+        audio_duration = max(0.1, float(settings.get("audio_duration", 0) or 0))
         audio_volume = max(0.0, min(2.0, float(settings.get("audio_volume", 0.18) or 0)))
         audio_muted = bool(settings.get("audio_muted", False))
         if audio_muted:
@@ -1216,7 +1217,8 @@ def render_final_project(job_id: str, settings: dict):
             delay_ms = int(audio_offset * 1000)
             mix_filter = (
                 f"[0:a]aresample=async=1:first_pts=0,volume=1.0[original];"
-                f"[1:a]aresample=async=1:first_pts=0,volume={audio_volume:.3f},"
+                f"[1:a]aresample=async=1:first_pts=0,atrim=duration={audio_duration:.3f},"
+                f"asetpts=PTS-STARTPTS,volume={audio_volume:.3f},"
                 f"adelay={delay_ms}|{delay_ms}[music];"
                 "[original][music]amix=inputs=2:duration=first:dropout_transition=2,"
                 "alimiter=limit=0.95[mix]"
@@ -1248,6 +1250,7 @@ def render_project(job_id: str, payload: dict, background_tasks: BackgroundTasks
         raise HTTPException(409, "Confirme todos os cortes ativos antes de montar o vídeo final.")
     settings = {"transition": payload.get("transition", "cut"),
                 "audio_offset": payload.get("audio_offset", 0),
+                "audio_duration": payload.get("audio_duration", 0),
                 "audio_volume": payload.get("audio_volume", 0.18),
                 "audio_muted": payload.get("audio_muted", False)}
     if settings["transition"] not in FINAL_TRANSITIONS:
