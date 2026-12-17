@@ -1217,7 +1217,7 @@ def render_final_project(job_id: str, settings: dict):
             delay_ms = int(audio_offset * 1000)
             mix_filter = (
                 f"[0:a]aresample=async=1:first_pts=0,volume=1.0[original];"
-                f"[1:a]aresample=async=1:first_pts=0,atrim=duration={audio_duration:.3f},"
+                f"[1:a]aresample=async=1:first_pts=0,atrim=start=0:duration={audio_duration:.3f},"
                 f"asetpts=PTS-STARTPTS,volume={audio_volume:.3f},"
                 f"adelay={delay_ms}|{delay_ms}[music];"
                 "[original][music]amix=inputs=2:duration=first:dropout_transition=2,"
