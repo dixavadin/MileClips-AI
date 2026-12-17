@@ -719,6 +719,27 @@ export default function App() {
     setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
     setCaptionStatus('Posição da legenda alterada. Use Salvar edição do corte para gravar.');
   };
+  const handleAudioFileSelected = file => {
+    setAudioFile(file || null);
+    setAudioTrackOffset(0);
+    setAudioTrackDuration(0);
+    setAudioTrackMuted(false);
+    setProjectEditsConfirmed(false);
+    if (!file) return;
+    const objectUrl = URL.createObjectURL(file);
+    const probeAudio = new Audio();
+    probeAudio.preload = 'metadata';
+    probeAudio.onloadedmetadata = () => {
+      const measuredDuration = Number(probeAudio.duration);
+      if (Number.isFinite(measuredDuration) && measuredDuration > 0) {
+        setAudioTrackDuration(Math.min(totalTimelineDurationRef.current, measuredDuration));
+      }
+      URL.revokeObjectURL(objectUrl);
+    };
+    probeAudio.onerror = () => URL.revokeObjectURL(objectUrl);
+    probeAudio.src = objectUrl;
+  };
+
   const handleAudioPointerDown = event => {
     if (!audioFile) return;
     event.stopPropagation();
@@ -1408,7 +1429,7 @@ export default function App() {
                     <div className="timelineAssetTools"><input id="timeline-video-import" className="hiddenAudioInput" type="file" accept="video/*" disabled={additionalVideoBusy} onChange={event=>{const selected=event.target.files?.[0];if(selected)addVideoToProject(selected);event.target.value="";}}/>
                       <label title="Adicionar intro"><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/></label>
                       <label title="Adicionar créditos"><Video size={15}/><input type="file" accept="video/*" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/></label>
-                      <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0]||null;setAudioFile(file);setAudioTrackOffset(0);setAudioTrackDuration(file?Math.min(totalTimelineDurationRef.current,file.duration||totalTimelineDurationRef.current*0.45):0);setAudioTrackMuted(false);}}/></label>
+                      <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>handleAudioFileSelected(e.target.files?.[0]||null)}/></label>
                       <button type="button" title="Transições" onClick={()=>setShowTransitionPicker(v=>!v)}><SplitIcon size={15}/></button>
                     </div>
                     <div className="timelineZoom"><button type="button" title="Diminuir zoom" onClick={()=>setTimelineZoom(v=>Math.max(60,v-10))}><ZoomOut size={14}/></button><input aria-label="Zoom da timeline" type="range" min="60" max="180" step="10" value={timelineZoom} onChange={e=>setTimelineZoom(Number(e.target.value))}/><button type="button" title="Aumentar zoom" onClick={()=>setTimelineZoom(v=>Math.min(180,v+10))}><ZoomIn size={14}/></button></div>
@@ -1454,7 +1475,7 @@ export default function App() {
                         <button type="button" title="Editar áudio" aria-label="Editar áudio" onClick={()=>setAudioSettingsOpen(v=>!v)}><Pencil size={12}/></button><button type="button" title="Adicionar áudio" aria-label="Adicionar áudio" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><Plus size={12}/></button><button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackDuration(0);setAudioTrackMuted(false);setAudioSettingsOpen(false);}}><Minus size={13}/></button>
                       </div><div className="volumeControl"><button type="button" className="volumeIconButton" title="Volume da música" aria-label="Volume da música" aria-expanded={volumePopover==='music'} onClick={()=>setVolumePopover(v=>v==='music'?null:'music')}>{!audioTrackMuted&&audioTrackVolume>0?<Volume2 size={13}/>:<VolumeX size={13}/>}</button>{volumePopover==='music'&&<div className="volumePopover"><label>VOLUME DA MÚSICA <b>{Math.round(audioTrackVolume*100)}%</b></label><input type="range" min="0" max="1" step="0.01" value={audioTrackVolume} onChange={e=>setAudioTrackVolume(Number(e.target.value))}/><button type="button" className="volumeMuteText" onClick={()=>setAudioTrackMuted(v=>!v)}>{audioTrackMuted?'Ativar som':'Mutar'}</button></div>}</div></div>
                       <div className="trackLane audioLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
-                        <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0]||null;setAudioFile(file);setAudioTrackOffset(0);setAudioTrackDuration(file?Math.min(totalTimelineDurationRef.current,file.duration||totalTimelineDurationRef.current*0.45):0);setAudioTrackMuted(false);}}/>
+                        <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>handleAudioFileSelected(e.target.files?.[0]||null)}/>
                         {audioFile ? <div className={'audioAssetLane hasAsset '+(audioTrackMuted?'audioMuted':'')} style={{left:(audioTrackOffset/totalDuration*100)+'%',width:(Math.max(0.1,Math.min(totalDuration-audioTrackOffset,audioTrackDuration||Math.min(totalDuration,audioFile.duration||totalDuration*0.45)))/totalDuration*100)+'%'}} onPointerDown={handleAudioPointerDown} onPointerUp={handleAudioPointerUp} title="Arraste o bloco para mover; use as bordas para redimensionar"><span className="audioResizeHandle audioResizeLeft" data-resize-edge="left" title="Arraste para ajustar o início"/><AudioLines size={14}/><span>{audioFile.name}</span><small>↔ arraste</small><span className="audioResizeHandle audioResizeRight" data-resize-edge="right" title="Arraste para ajustar o fim"/></div> : <span className="audioEmptyLane"/>}
                         <div className="audioLanePlayhead" style={{left:playPercent+'%'}}/>
                       </div>
