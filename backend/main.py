@@ -460,7 +460,10 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     transition_durations = {"cut": 0.0, "fade": 0.6, "soft": 1.2}
     fade_in = max(fade_in, transition_durations.get(edit_settings.get("transition_in", "cut"), 0.0))
     fade_out = max(fade_out, transition_durations.get(edit_settings.get("transition_out", "cut"), 0.0))
-    # Fade In/Out afetam somente o áudio do corte, nunca a imagem.
+    # Fade suave e Fade In/Out atuam somente no áudio, nunca na imagem.
+    if effect == "fade":
+        fade_in = max(fade_in, 0.6)
+        fade_out = max(fade_out, 0.6)
     audio_fades = []
     if fade_in:
         amount = min(fade_in, clip_duration)
@@ -472,7 +475,6 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     color_filter = f",eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}"
     if effect == "grayscale": color_filter += ",hue=s=0"
     elif effect == "sepia": color_filter += ",colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"
-    elif effect == "fade": color_filter += ",curves=all='0/0.08 1/0.92'"
     elif effect == "zoom": color_filter += ",scale=iw*1.08:ih*1.08,crop=1080:1920"
     elif effect == "slide": color_filter += ",crop=iw:ih:x='(in_w-out_w)*t/2':y=0"
     video_filter = video_graph + color_filter + ("," + ",".join(video_fades) if video_fades else "") + ",format=yuv420p[v]"
@@ -483,25 +485,25 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         command += ["-stream_loop", "-1", "-i", str(music)]
     filters = [video_filter]
     has_source_audio = bool(info.get("has_audio")) and not bool(edit_settings.get("mute_original_audio", False))
+    fade_filter = ("," + ",".join(audio_fades)) if audio_fades else ""
     if has_music and has_source_audio:
-        source_fades = ("," + ",".join(audio_fades)) if audio_fades else ""
         audio_graph = (
-            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}"
-            f"{source_fades}[a0];"
+            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}[a0];"
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={music_volume:.3f}[a1];"
             f"[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0,"
-            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
+            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS{fade_filter}[a]"
         )
     elif has_music:
         audio_graph = (
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,"
-            f"volume={music_volume:.3f},apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f}[a]"
+            f"volume={music_volume:.3f},apad=pad_dur={clip_duration:.3f},"
+            f"atrim=duration={clip_duration:.3f}{fade_filter}[a]"
         )
     elif has_source_audio:
         audio_graph = (
             f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
             f"volume={original_volume:.3f},asetpts=PTS-STARTPTS"
-            + ("," + ",".join(audio_fades) if audio_fades else "") + "[a]"
+            + fade_filter + "[a]"
         )
     else:
         audio_graph = ""
