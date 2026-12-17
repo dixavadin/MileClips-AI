@@ -452,6 +452,9 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     brightness = max(-1.0, min(1.0, float(edit_settings.get("brightness", 0) or 0)))
     contrast = max(0.0, min(2.0, float(edit_settings.get("contrast", 1) or 1)))
     saturation = max(0.0, min(3.0, float(edit_settings.get("saturation", 1) or 1)))
+    effect = str(edit_settings.get("effect", "none"))
+    if effect not in {"none", "grayscale", "sepia", "fade", "zoom", "slide"}:
+        effect = "none"
     original_volume = max(0.0, min(2.0, float(edit_settings.get("original_volume", 1) or 0)))
     music_volume = max(0.0, min(1.0, float(edit_settings.get("music_volume", 0.12) or 0)))
     transition_durations = {"cut": 0.0, "fade": 0.6, "soft": 1.2}
@@ -469,6 +472,11 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         video_fades.append(f"fade=t=out:st={start_at:.3f}:d={amount:.3f}:color=black")
         audio_fades.append(f"afade=t=out:st={start_at:.3f}:d={amount:.3f}")
     color_filter = f",eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}"
+    if effect == "grayscale": color_filter += ",hue=s=0"
+    elif effect == "sepia": color_filter += ",colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"
+    elif effect == "fade": color_filter += ",curves=all='0/0.08 1/0.92'"
+    elif effect == "zoom": color_filter += ",scale=iw*1.08:ih*1.08,crop=1080:1920"
+    elif effect == "slide": color_filter += ",crop=iw:ih:x='(in_w-out_w)*t/2':y=0"
     video_filter = video_graph + color_filter + ("," + ",".join(video_fades) if video_fades else "") + ",format=yuv420p[v]"
 
     command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
