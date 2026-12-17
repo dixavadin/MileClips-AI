@@ -457,13 +457,9 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         effect = "none"
     original_volume = max(0.0, min(2.0, float(edit_settings.get("original_volume", 1) or 0)))
     music_volume = max(0.0, min(1.0, float(edit_settings.get("music_volume", 0.12) or 0)))
-    transition_durations = {"cut": 0.0, "fade": 0.6, "soft": 1.2}
-    fade_in = max(fade_in, transition_durations.get(edit_settings.get("transition_in", "cut"), 0.0))
-    fade_out = max(fade_out, transition_durations.get(edit_settings.get("transition_out", "cut"), 0.0))
-    # Fade suave e Fade In/Out atuam somente no áudio, nunca na imagem.
-    if effect == "fade":
-        fade_in = max(fade_in, 0.6)
-        fade_out = max(fade_out, 0.6)
+    # Fade In/Out pertencem exclusivamente à faixa de áudio escolhida.
+    # Nunca adicionamos filtros de fade ao grafo de vídeo.
+    fade_target = "music" if edit_settings.get("fade_target") == "music" else "original"
     audio_fades = []
     if fade_in:
         amount = min(fade_in, clip_duration)
@@ -472,6 +468,8 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         amount = min(fade_out, clip_duration)
         start_at = max(0.0, clip_duration - amount)
         audio_fades.append(f"afade=t=out:st={start_at:.3f}:d={amount:.3f}")
+    original_fade_filter = ("," + ",".join(audio_fades)) if audio_fades and fade_target == "original" else ""
+    music_fade_filter = ("," + ",".join(audio_fades)) if audio_fades and fade_target == "music" else ""
     color_filter = f",eq=brightness={brightness:.3f}:contrast={contrast:.3f}:saturation={saturation:.3f}"
     if effect == "grayscale": color_filter += ",hue=s=0"
     elif effect == "sepia": color_filter += ",colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"
@@ -485,25 +483,24 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         command += ["-stream_loop", "-1", "-i", str(music)]
     filters = [video_filter]
     has_source_audio = bool(info.get("has_audio")) and not bool(edit_settings.get("mute_original_audio", False))
-    fade_filter = ("," + ",".join(audio_fades)) if audio_fades else ""
     if has_music and has_source_audio:
         audio_graph = (
-            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}[a0];"
-            f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={music_volume:.3f}[a1];"
+            f"[0:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={original_volume:.3f}{original_fade_filter}[a0];"
+            f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,volume={music_volume:.3f}{music_fade_filter}[a1];"
             f"[a0][a1]amix=inputs=2:duration=longest:dropout_transition=0,"
-            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS{fade_filter}[a]"
+            f"atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS[a]"
         )
     elif has_music:
         audio_graph = (
             f"[1:a]atrim=duration={clip_duration:.3f},asetpts=PTS-STARTPTS,"
             f"volume={music_volume:.3f},apad=pad_dur={clip_duration:.3f},"
-            f"atrim=duration={clip_duration:.3f}{fade_filter}[a]"
+            f"atrim=duration={clip_duration:.3f}{music_fade_filter}[a]"
         )
     elif has_source_audio:
         audio_graph = (
             f"[0:a]apad=pad_dur={clip_duration:.3f},atrim=duration={clip_duration:.3f},"
             f"volume={original_volume:.3f},asetpts=PTS-STARTPTS"
-            + fade_filter + "[a]"
+            + original_fade_filter + "[a]"
         )
     else:
         audio_graph = ""
@@ -1354,6 +1351,9 @@ def update_output_captions(filename: str, payload: dict):
             raise HTTPException(400, "Configurações de edição inválidas.")
         fade_in = float(settings.get("fade_in", 0) or 0)
         fade_out = float(settings.get("fade_out", 0) or 0)
+        fade_target = str(settings.get("fade_target", "original"))
+        if fade_target not in {"original", "music"}:
+            raise HTTPException(400, "Faixa de áudio do fade inválida.")
         if not 0 <= fade_in <= 10 or not 0 <= fade_out <= 10:
             raise HTTPException(400, "Fade deve estar entre 0 e 10 segundos.")
         trim_start = float(settings.get("trim_start", 0) or 0)
@@ -1373,7 +1373,7 @@ def update_output_captions(filename: str, payload: dict):
             raise HTTPException(400, "Ajustes de cor fora dos limites permitidos.")
         if not 0 <= original_volume <= 2 or not 0 <= music_volume <= 1:
             raise HTTPException(400, "Volume fora dos limites permitidos.")
-        data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out,
+        data["edit_settings"] = {"fade_in": fade_in, "fade_out": fade_out, "fade_target": fade_target,
                                  "trim_start": trim_start, "trim_end": trim_end,
                                  "transition_after": transition_after,
                                  "mute_original_audio": bool(settings.get("mute_original_audio", False)),
@@ -1532,6 +1532,22 @@ def split_output_clip(filename: str, payload: dict):
         current_order.extend(new_names)
     order_path.write_text(json.dumps(current_order), encoding="utf-8")
     return {"clips": new_names, "message": "Corte dividido em duas partes. Confirme a nova edição antes de exportar."}
+
+
+@app.get("/outputs/{filename}/thumbnail")
+def output_timeline_thumbnail(filename: str, t: float = 0.0):
+    output = get_output_file(filename)
+    duration = float(probe(output)["duration"])
+    timestamp = max(0.0, min(duration - 0.04, float(t or 0)))
+    cache_dir = OUTPUT / ".timeline_thumbnails"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    cache_file = cache_dir / f"{output.stem}_{int(timestamp * 1000):07d}.jpg"
+    if not cache_file.is_file():
+        run(["ffmpeg", "-y", "-ss", f"{timestamp:.3f}", "-i", str(output),
+             "-frames:v", "1", "-vf", "scale=160:90:force_original_aspect_ratio=increase,crop=160:90",
+             "-q:v", "5", str(cache_file)], timeout=60)
+    return FileResponse(cache_file, media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/outputs/{filename}")
