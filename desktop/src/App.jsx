@@ -612,7 +612,7 @@ export default function App() {
     timelineDragRef.current = null;
     const bounds = event.currentTarget.getBoundingClientRect();
     const ratioAt = x => Math.max(0, Math.min(1, (x - bounds.left) / Math.max(1, bounds.width)));
-    const snap = value => timelineSnap ? Math.round(value * 2) / 2 : value;
+    const snap = value => value;
     const first = ratioAt(drag.startX), last = ratioAt(event.clientX);
     setPreviewClipIndex(item.index);
     if (timelineTool === 'select' && Math.abs(event.clientX - drag.startX) > 5) {
