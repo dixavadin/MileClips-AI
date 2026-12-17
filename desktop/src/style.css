@@ -379,3 +379,8 @@
 .freeTextResizeLeft{left:0;border-radius:3px 0 0 3px}
 .freeTextResizeRight{right:0;border-radius:0 3px 3px 0}
 .freeTextResizeHandle:hover{background:#fff0b5}
+
+
+.captionTimelineBlock.selected{outline:2px solid #f4b860;outline-offset:2px;z-index:5;filter:brightness(1.15)}
+.trackIcons button:disabled{opacity:.35;cursor:not-allowed}
+.transitionPicker select{min-width:180px}
