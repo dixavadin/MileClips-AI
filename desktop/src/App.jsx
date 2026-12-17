@@ -1406,10 +1406,6 @@ export default function App() {
                       <label>CONTRASTE <input type="range" min="0.5" max="1.8" step="0.05" value={colorSettings.contrast} onChange={e=>{setColorSettings(v=>({...v,contrast:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.contrast).toFixed(2)}</b></label>
                       <label>SATURAÇÃO <input type="range" min="0" max="2" step="0.05" value={colorSettings.saturation} onChange={e=>{setColorSettings(v=>({...v,saturation:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.saturation).toFixed(2)}</b></label>
                     </div>
-                    <div className="timelineScrubRow audioMixScrubRow">
-                      <label>VOLUME ORIGINAL <input type="range" min="0" max="2" step="0.05" value={audioSettings.original_volume} onChange={e=>{setAudioSettings(v=>({...v,original_volume:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Math.round(audioSettings.original_volume*100)}%</b></label>
-                      <label>VOLUME MÚSICA <input type="range" min="0" max="1" step="0.01" value={audioSettings.music_volume} onChange={e=>{setAudioSettings(v=>({...v,music_volume:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Math.round(audioSettings.music_volume*100)}%</b></label>
-                    </div>
                     <div className="timelineScrubRow fadeScrubRow">
                       <label>FADE IN <input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{pushEditHistory();setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
                       <label>FADE OUT <input type="range" min="0" max="5" step="0.1" value={fadeOut} onChange={e=>{pushEditHistory();setFadeOut(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeOut).toFixed(1)}s</b></label>
