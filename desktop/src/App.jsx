@@ -1431,13 +1431,13 @@ export default function App() {
                     </div>
                     {audioFile && audioSettingsOpen && <div className="timelineScrubRow audioMixScrubRow"><label>INÍCIO DA MÚSICA <input type="range" min="0" max={Math.max(0,totalDuration)} step="0.1" value={Math.min(audioTrackOffset,totalDuration)} onChange={e=>setAudioTrackOffset(Number(e.target.value))}/><b>{audioTrackOffset.toFixed(1)}s</b></label></div>}
                     <div className="timelineScrubRow colorScrubRow">
-                      <label>BRILHO <input type="range" min="-0.5" max="0.5" step="0.01" value={colorSettings.brightness} onChange={e=>{setColorSettings(v=>({...v,brightness:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.brightness).toFixed(2)}</b></label>
-                      <label>CONTRASTE <input type="range" min="0.5" max="1.8" step="0.05" value={colorSettings.contrast} onChange={e=>{setColorSettings(v=>({...v,contrast:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.contrast).toFixed(2)}</b></label>
-                      <label>SATURAÇÃO <input type="range" min="0" max="2" step="0.05" value={colorSettings.saturation} onChange={e=>{setColorSettings(v=>({...v,saturation:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.saturation).toFixed(2)}</b></label>
+                      <label><span>BRILHO</span><input type="range" min="-0.5" max="0.5" step="0.01" value={colorSettings.brightness} onChange={e=>{setColorSettings(v=>({...v,brightness:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.brightness).toFixed(2)}</b></label>
+                      <label><span>CONTRASTE</span><input type="range" min="0.5" max="1.8" step="0.05" value={colorSettings.contrast} onChange={e=>{setColorSettings(v=>({...v,contrast:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.contrast).toFixed(2)}</b></label>
+                      <label><span>SATURAÇÃO</span><input type="range" min="0" max="2" step="0.05" value={colorSettings.saturation} onChange={e=>{setColorSettings(v=>({...v,saturation:Number(e.target.value)}));setProjectEditsConfirmed(false);}}/><b>{Number(colorSettings.saturation).toFixed(2)}</b></label>
                     </div>
                     <div className="timelineScrubRow fadeScrubRow">
-                      <label>FADE IN <input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{pushEditHistory();setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
-                      <label>FADE OUT <input type="range" min="0" max="5" step="0.1" value={fadeOut} onChange={e=>{pushEditHistory();setFadeOut(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeOut).toFixed(1)}s</b></label>
+                      <label><span>FADE IN</span><input type="range" min="0" max="5" step="0.1" value={fadeIn} onChange={e=>{pushEditHistory();setFadeIn(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeIn).toFixed(1)}s</b></label>
+                      <label><span>FADE OUT</span><input type="range" min="0" max="5" step="0.1" value={fadeOut} onChange={e=>{pushEditHistory();setFadeOut(Number(e.target.value));setProjectEditsConfirmed(false);}}/><b>{Number(fadeOut).toFixed(1)}s</b></label>
                     </div>
                     <div className="timelineEditActions">
                       {selectionRange && <span>Seleção: {selectionRange.start.toFixed(1)}s – {selectionRange.end.toFixed(1)}s</span>}
