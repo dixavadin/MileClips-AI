@@ -438,3 +438,22 @@
   text-align:right;
   white-space:nowrap;
 }
+
+
+/* Names above icons in each track's left-hand label column. */
+.timelineTrackRow .trackLabel{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  justify-content:center;
+  gap:3px;
+  min-width:0;
+}
+.timelineTrackRow .trackLabel>b{
+  order:0;
+  display:block;
+  line-height:10px;
+  white-space:nowrap;
+}
+.timelineTrackRow .trackLabel .trackIcons,
+.timelineTrackRow .trackLabel .volumeControl{order:1}
