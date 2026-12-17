@@ -813,11 +813,26 @@ export default function App() {
   const syncPreviewAudio = () => {
     const video = previewVideoRef.current, audio = previewAudioRef.current;
     if (!video || !audio || !audioPreviewUrl) return;
-    const duration = Number(audio.duration || 0);
-    const clipOffset = (job?.clips || []).slice(0, previewClipIndex).reduce((sum, clip) => sum + (clipStates[clip.name]?.deleted ? 0 : Number(clip.duration || 0)), 0);
-    const target = Math.max(0, clipOffset + (video.currentTime || 0) - audioTrackOffset);
-    const syncedTime = duration > 0 ? target % duration : target;
-    if (Math.abs(audio.currentTime - syncedTime) > 0.25) audio.currentTime = syncedTime;
+    const clipOffset = (job?.clips || []).slice(0, previewClipIndex).reduce(
+      (sum, clip) => sum + (clipStates[clip.name]?.deleted ? 0 : Number(clip.duration || 0)), 0
+    );
+    const projectTime = clipOffset + Number(video.currentTime || 0);
+    const trackStart = Math.max(0, Number(audioTrackOffset || 0));
+    const trackDuration = Math.max(0, Number(audioTrackDuration || 0));
+    const trackEnd = trackStart + trackDuration;
+    const insideAudioClip = trackDuration > 0 && projectTime >= trackStart && projectTime < trackEnd;
+    if (!insideAudioClip || audioTrackMuted) {
+      if (!audio.paused) audio.pause();
+      return;
+    }
+    const sourceTime = projectTime - trackStart;
+    const sourceDuration = Number(audio.duration || 0);
+    if (sourceDuration > 0 && sourceTime >= sourceDuration) {
+      audio.pause();
+      return;
+    }
+    if (Math.abs(audio.currentTime - sourceTime) > 0.2) audio.currentTime = sourceTime;
+    if (!video.paused && audio.paused) audio.play().catch(() => {});
   };
 
   const togglePreviewPlayback = async () => {
@@ -1374,11 +1389,11 @@ export default function App() {
                       src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled}
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
-                      onPlay={() => { setVideoPlaying(true); const audio = previewAudioRef.current; if (audio && audioPreviewUrl) { audio.currentTime = Number(audio.duration) > 0 ? (previewVideoRef.current?.currentTime || 0) % audio.duration : (previewVideoRef.current?.currentTime || 0); audio.play().catch(() => setCaptionStatus('Clique em reproduzir novamente para liberar o áudio.')); } }}
+                      onPlay={() => { setVideoPlaying(true); syncPreviewAudio(); }}
                       onPause={(event) => { if (!event.currentTarget.ended) { setVideoPlaying(false); previewAudioRef.current?.pause(); } }}
                       onEnded={() => { const nextIndex = job?.clips?.findIndex((clip,index) => index > previewClipIndex && !clipStates[clip.name]?.deleted) ?? -1; if (nextIndex >= 0) { autoPlayNextClipRef.current = true; setPreviewClipIndex(nextIndex); setPlayheadTime(0); } else { setVideoPlaying(false); previewAudioRef.current?.pause(); } }}
                       onLoadedMetadata={(event) => { const pending=timelinePendingSeekRef.current; const clipName=job?.clips?.[previewClipIndex]?.name; if(pending && pending.clipName===clipName){event.currentTarget.currentTime=Math.min(pending.time,Math.max(0,event.currentTarget.duration||pending.time));timelinePendingSeekRef.current=null;} setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); if(autoPlayNextClipRef.current){autoPlayNextClipRef.current=false;event.currentTarget.play().then(()=>{if(previewAudioRef.current && audioPreviewUrl && !audioTrackMuted) previewAudioRef.current.play().catch(()=>{});}).catch(()=>{});} }} />
-                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" loop muted={audioTrackMuted} onPlay={syncPreviewAudio} />}
+                    {audioPreviewUrl && <audio ref={previewAudioRef} src={audioPreviewUrl} preload="auto" muted={audioTrackMuted} />}
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
