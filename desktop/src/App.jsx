@@ -100,6 +100,7 @@ export default function App() {
   const [finalBusy, setFinalBusy] = useState(false);
   const [savedProjects, setSavedProjects] = useState([]);
   const [projectToLoad, setProjectToLoad] = useState('');
+  const [additionalVideoBusy, setAdditionalVideoBusy] = useState(false);
   const [projectsBusy, setProjectsBusy] = useState(false);
   const [health, setHealth] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -430,6 +431,25 @@ export default function App() {
     }, 1500);
     return () => clearInterval(timer);
   }, [job?.id, finalStatus.status]);
+
+  const addVideoToProject = async (selectedFile) => {
+    if (!job?.id || !selectedFile || additionalVideoBusy) return;
+    setAdditionalVideoBusy(true); setError('');
+    try {
+      const form = new FormData(); form.append('file', selectedFile);
+      const response = await fetch(API + '/projects/' + job.id + '/clips', { method: 'POST', body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível adicionar o vídeo.');
+      const refreshed = await fetch(API + '/projects/' + job.id);
+      const project = await refreshed.json();
+      if (!refreshed.ok) throw new Error(project.detail || 'Vídeo adicionado, mas não foi possível atualizar a timeline.');
+      setJob(project); setPreviewClipIndex(project.clips.length - 1);
+      setProjectEditsConfirmed(false); setFinalStatus(project.final_status || {status:'not_started'});
+      setCaptionStatus('Novo vídeo adicionado à timeline. Ajuste-o e confirme a edição antes de exportar.');
+      setPreviewError('Carregando prévia do novo vídeo...');
+    } catch (err) { setError(err.message || 'Falha ao adicionar vídeo.'); }
+    finally { setAdditionalVideoBusy(false); }
+  };
 
   const uploadProjectAsset = async (kind, selectedFile) => {
     if (!job?.id || !selectedFile) return;
@@ -1304,7 +1324,7 @@ export default function App() {
                       <button type="button" title="Refazer alteração" disabled={!editHistoryRef.current.future.length} onClick={redoTimelineEdit}><Redo2 size={16}/></button>
                       <button type="button" title="Excluir corte selecionado" onClick={()=>{if(window.confirm('Excluir este corte do projeto? O arquivo original será preservado até a limpeza confirmada.'))saveClipState({deleted:true});}}><Trash2 size={16}/></button>
                     </div>
-                    <div className="timelineAssetTools">
+                    <div className="timelineAssetTools"><label title="Adicionar vídeo à timeline" className="timelineAddVideo"><Video size={15}/><input type="file" accept="video/*" disabled={additionalVideoBusy} onChange={event=>{const selected=event.target.files?.[0];if(selected)addVideoToProject(selected);event.target.value="";}}/></label>
                       <label title="Adicionar intro"><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/></label>
                       <label title="Adicionar créditos"><Video size={15}/><input type="file" accept="video/*" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/></label>
                       <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/></label>
