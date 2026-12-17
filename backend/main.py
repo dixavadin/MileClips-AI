@@ -475,7 +475,8 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     elif effect == "sepia": color_filter += ",colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"
     elif effect == "zoom": color_filter += ",scale=iw*1.08:ih*1.08,crop=1080:1920"
     elif effect == "slide": color_filter += ",crop=iw:ih:x='(in_w-out_w)*t/2':y=0"
-    video_filter = video_graph + color_filter + ("," + ",".join(video_fades) if video_fades else "") + ",format=yuv420p[v]"
+    # Fade In/Out nunca é aplicado ao stream de vídeo.
+    video_filter = video_graph + color_filter + ",format=yuv420p[v]"
 
     command = ["ffmpeg", "-y", "-ss", str(start), "-i", str(video)]
     has_music = bool(music and music.exists())
