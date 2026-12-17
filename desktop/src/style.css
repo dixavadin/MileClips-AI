@@ -398,3 +398,7 @@
 .volumePopover label b{color:#e9e3ff;font-size:9px}
 .volumePopover input[type=range]{width:100%;accent-color:#a995ff;cursor:pointer}
 .volumePopover>button{align-self:flex-end;border:1px solid #596274;border-radius:4px;background:#303949;color:#e7ebf2;padding:5px 9px;font-size:9px;cursor:pointer}
+
+/* Ação de mute como texto simples, sem caixa de seleção. */
+.volumePopover>button.volumeMuteText{align-self:flex-end;border:0;background:transparent;padding:2px 0;color:#d8d0ff;font-size:9px;text-decoration:underline;text-underline-offset:2px}
+.volumePopover>button.volumeMuteText:hover{background:transparent;color:#fff}
