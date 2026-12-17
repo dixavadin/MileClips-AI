@@ -472,3 +472,23 @@
   gap:10px !important;
   flex-wrap:wrap !important;
 }
+
+
+/* Mouse-resizable handles for subtitle and music timeline blocks. */
+.captionTimelineBlock,.audioAssetLane{position:absolute;overflow:visible;touch-action:none;user-select:none}
+.captionBlockLabel{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 7px}
+.captionResizeHandle,.audioResizeHandle{
+  position:absolute;top:0;bottom:0;width:9px;z-index:8;
+  background:rgba(220,230,255,.22);opacity:.0;cursor:ew-resize;
+  border:1px solid rgba(230,235,255,.35);box-sizing:border-box;
+  transition:opacity 120ms ease,background 120ms ease;
+}
+.captionResizeLeft,.audioResizeLeft{left:0;border-radius:4px 0 0 4px}
+.captionResizeRight,.audioResizeRight{right:0;border-radius:0 4px 4px 0}
+.captionTimelineBlock:hover .captionResizeHandle,
+.captionTimelineBlock.selected .captionResizeHandle,
+.audioAssetLane:hover .audioResizeHandle{opacity:1}
+.captionResizeHandle:hover,.audioResizeHandle:hover{background:rgba(190,170,255,.8)}
+.audioAssetLane{box-sizing:border-box}
+.audioAssetLane .audioResizeHandle{width:10px}
+.audioAssetLane .audioResizeHandle:hover{background:#bba7ff}
