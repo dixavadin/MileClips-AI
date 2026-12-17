@@ -611,6 +611,32 @@ export default function App() {
     } else timelinePendingSeekRef.current = { clipName: item.clip.name, time: seekTo };
   };
 
+  const addNewCaption = () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip) return;
+    const start = Math.max(0, Math.min(durationForCaption(), playheadTime));
+    const end = Math.min(durationForCaption(), start + 2.5);
+    const next = [...captionDrafts, { start, end: Math.max(start + 0.2, end), text: 'Nova legenda', style: { font_size: 66, color: '#FFFFFF', font_family: 'Arial' } }];
+    setCaptionDrafts(next);
+    setCaptionTimelineByClip(current => ({ ...current, [clip.name]: next }));
+    setCaptionIndex(next.length - 1);
+    setCaptionModalOpen(true);
+    setProjectEditsConfirmed(false);
+  };
+  const durationForCaption = () => Math.max(0.1, Number(job?.clips?.[previewClipIndex]?.duration || 0));
+  const deleteSelectedCaption = () => {
+    if (!selectedCaption) return;
+    const clip = job?.clips?.[selectedCaption.clipIndex];
+    if (!clip) return;
+    const current = captionTimelineByClip[clip.name] || captionDrafts;
+    const next = current.filter((_, index) => index !== selectedCaption.index);
+    setCaptionTimelineByClip(value => ({ ...value, [clip.name]: next }));
+    if (selectedCaption.clipIndex === previewClipIndex) setCaptionDrafts(next);
+    setSelectedCaption(null);
+    setProjectEditsConfirmed(false);
+    setCaptionStatus('Legenda removida. Salve a edição do corte para confirmar.');
+  };
+
   const handleCaptionPointerDown = (event, segment, caption, index) => {
     if (timelineTrackLocked) return;
     event.stopPropagation();
