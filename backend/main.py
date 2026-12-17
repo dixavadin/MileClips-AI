@@ -979,7 +979,7 @@ async def add_project_clip(job_id: str, file: UploadFile = File(...)):
         duration = float(info["duration"])
         clip = {"start": 0.0, "end": duration, "text": Path(file.filename or "Novo vídeo").stem}
         destination = OUTPUT / f"{job_id}_corte_{next_index:02d}.mp4"
-        shutil.copy2(source, destination)
+        run(["ffmpeg", "-y", "-i", str(source), "-c:v", "libx264", "-preset", "ultrafast", "-crf", "25", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(destination)], timeout=7200)
         metadata = {
             "job_id": job_id, "source": str(source), "clip": clip, "base_clip": clip,
             "info": info, "captions": True, "music": None, "face_tracking": False,
