@@ -3,7 +3,7 @@ import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
   CheckCircle2, AlertCircle, Loader2, Download, Clapperboard, Settings2,
-  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, ZoomIn, ZoomOut, Pencil, Maximize2, Minimize2, AudioLines
+  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, Minus, Magnet, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, ZoomIn, ZoomOut, Pencil, Maximize2, Minimize2, AudioLines
 } from 'lucide-react';
 
 const API = 'http://127.0.0.1:8765';
@@ -68,6 +68,8 @@ export default function App() {
   const timelinePendingSeekRef = useRef(null);
   const editHistoryRef = useRef({ past: [], future: [] });
   const [transitionByClip, setTransitionByClip] = useState({});
+  const [clipEffect, setClipEffect] = useState('none');
+  const [showEffectsPicker, setShowEffectsPicker] = useState(false);
   const [copiedEditSettings, setCopiedEditSettings] = useState(null);
   const [aiEditInstruction, setAiEditInstruction] = useState('');
   const [aiEditBusy, setAiEditBusy] = useState(false);
@@ -1137,7 +1139,7 @@ export default function App() {
         </section> : activePage === 'library' ? <section className="libraryPage">
           <div className="pageHeading"><span className="eyebrow">BIBLIOTECA LOCAL</span><h1>Meus projetos</h1><p>Projetos e vídeos salvos neste computador.</p></div>
           <div className="libraryToolbar"><button type="button" className="paste" onClick={refreshSavedProjects}><FolderOpen size={15}/> Atualizar lista</button></div>
-          {savedProjects.length ? <div className="savedProjectGrid">{savedProjects.map(item=><article className="savedProjectCard" key={item.id}><div className="savedProjectIcon"><Video size={22}/></div><div className="savedProjectInfo"><strong>{item.name||'Projeto sem nome'}</strong><small>{item.clips} cortes · {item.final_ready?'Vídeo final disponível':'Em edição'}</small></div><div className="savedProjectActions"><button type="button" className="primaryButton" onClick={async()=>{setProjectToLoad(item.id);setActivePage('new');await reopenSavedProjectFor(item.id);}}>Abrir projeto</button><button type="button" className="deleteProjectButton" onClick={()=>deleteSavedProject(item.id)} title="Excluir projeto"><Trash2 size={15}/> Excluir</button></div></article>)}</div> : <div className="panel libraryEmpty"><FolderOpen size={28}/><h2>Nenhum corte salvo ainda</h2><p>Quando você gerar cortes, seus projetos aparecerão aqui.</p><button type="button" className="primaryButton" onClick={()=>setActivePage('new')}>Criar novo projeto</button></div>}
+          {savedProjects.length ? <div className="savedProjectGrid">{savedProjects.map(item=><article className="savedProjectCard" key={item.id}><div className="savedProjectIcon"><Video size={22}/></div><div className="savedProjectInfo"><strong>{item.name||'Projeto sem nome'}</strong><small>{item.clips} cortes · {item.final_ready?'Vídeo final disponível':'Em edição'}</small></div><div className="savedProjectActions"><button type="button" className="primaryButton" onClick={async()=>{await reopenSavedProjectFor(item.id);}}>Abrir projeto</button><button type="button" className="deleteProjectButton" onClick={()=>deleteSavedProject(item.id)} title="Excluir projeto"><Trash2 size={15}/> Excluir</button></div></article>)}</div> : <div className="panel libraryEmpty"><FolderOpen size={28}/><h2>Nenhum corte salvo ainda</h2><p>Quando você gerar cortes, seus projetos aparecerão aqui.</p><button type="button" className="primaryButton" onClick={()=>setActivePage('new')}>Criar novo projeto</button></div>}
         </section> : <div className="content">
           <section className="left">
             <div className="panel source">
