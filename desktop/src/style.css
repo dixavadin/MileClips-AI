@@ -167,9 +167,10 @@
 .videoClipBlock{top:0!important;bottom:0!important;border:1px solid #087f7c;border-radius:3px;background:#075b5c;overflow:hidden;min-width:3px}
 .videoClipBlock.active{border-color:#1ab9ae;background:#087a78;box-shadow:inset 0 0 0 1px #57d9cc55}
 .videoClipBlock:not(.active){opacity:.88;filter:none}
-.filmstripFrames{position:absolute;z-index:1;inset:17px 2px 3px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;overflow:hidden;pointer-events:none}
-.filmstripFrames img{display:block;width:100%;min-width:0;height:100%;min-height:0;object-fit:cover;background:#111827;border-radius:1px}
-.videoClipBlock .videoClipName{z-index:2;position:absolute;top:2px;left:7px;transform:none;max-width:90%;color:#f4fffe;text-shadow:0 1px 3px #001c1b}
+.filmstripFrames{position:absolute;inset:17px 2px 3px;display:flex;gap:2px;overflow:hidden;pointer-events:none}
+.filmstripFrames i{flex:1;min-width:12px;border-radius:1px;background:linear-gradient(180deg,#db9b77 0 18%,#632f48 19% 42%,#d1a078 43% 54%,#1b263d 55% 100%);position:relative}
+.filmstripFrames i:nth-child(2n){background:linear-gradient(180deg,#b4b2a2 0 18%,#384a63 19% 43%,#d2a57e 44% 60%,#26334a 61% 100%)}
+.filmstripFrames i:nth-child(3n){background:linear-gradient(180deg,#c6a1a0 0 18%,#762e48 19% 46%,#e1b88b 47% 58%,#303449 59% 100%)}
 .videoClipName{z-index:2;top:2px;left:7px;transform:none;color:#d8fff8;font-size:8px;text-shadow:0 1px 2px #003b39}
 .captionLane{height:31px;background:#171b22}
 .captionTimelineBlock{top:3px;height:25px;border-color:#287b75;border-radius:2px;background:#14615d;font-size:8px}
