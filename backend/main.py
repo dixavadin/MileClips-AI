@@ -1535,20 +1535,33 @@ def split_output_clip(filename: str, payload: dict):
     return {"clips": new_names, "message": "Corte dividido em duas partes. Confirme a nova edição antes de exportar."}
 
 
-@app.get("/outputs/{filename}/thumbnail")
-def output_timeline_thumbnail(filename: str, t: float = 0.0):
-    output = get_output_file(filename)
-    duration = float(probe(output)["duration"])
-    timestamp = max(0.0, min(duration - 0.04, float(t or 0)))
-    cache_dir = OUTPUT / ".timeline_thumbnails"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    cache_file = cache_dir / f"{output.stem}_{int(timestamp * 1000):07d}.jpg"
-    if not cache_file.is_file():
-        run(["ffmpeg", "-y", "-ss", f"{timestamp:.3f}", "-i", str(output),
-             "-frames:v", "1", "-vf", "scale=160:90:force_original_aspect_ratio=increase,crop=160:90",
-             "-q:v", "5", str(cache_file)], timeout=60)
-    return FileResponse(cache_file, media_type="image/jpeg",
-                        headers={"Cache-Control": "public, max-age=86400"})
+@app.get("/timeline-thumbnails/{filename}")
+def timeline_thumbnail(filename: str, t: float = 0.0):
+    # Resolve only generated MP4 files inside OUTPUT; never accept arbitrary paths.
+    if Path(filename).name != filename or not re.fullmatch(r"[a-f0-9]{12}_corte_[0-9]{2}\.mp4", filename):
+        raise HTTPException(400, "Nome de arquivo inválido para miniatura.")
+    output = OUTPUT / filename
+    if not output.is_file():
+        raise HTTPException(404, "Vídeo do corte não encontrado para gerar miniatura.")
+    try:
+        duration = float(probe(output)["duration"])
+        timestamp = max(0.0, min(max(0.0, duration - 0.04), float(t or 0)))
+        cache_dir = OUTPUT / ".timeline_thumbnails"
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        cache_file = cache_dir / f"{output.stem}_{int(timestamp * 1000):07d}.jpg"
+        if not cache_file.is_file() or cache_file.stat().st_size == 0:
+            run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y",
+                 "-ss", f"{timestamp:.3f}", "-i", str(output),
+                 "-frames:v", "1", "-vf", "scale=240:-2",
+                 "-q:v", "4", str(cache_file)], timeout=90)
+        if not cache_file.is_file() or cache_file.stat().st_size < 500:
+            raise RuntimeError("O FFmpeg não gerou uma miniatura válida.")
+        return FileResponse(cache_file, media_type="image/jpeg",
+                            headers={"Cache-Control": "public, max-age=86400"})
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(500, f"Falha ao gerar miniatura: {exc}") from exc
 
 
 @app.get("/outputs/{filename}")
