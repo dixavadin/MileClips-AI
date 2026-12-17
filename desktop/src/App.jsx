@@ -83,6 +83,7 @@ export default function App() {
   const [audioFile, setAudioFile] = useState(null);
   const [audioTrackMuted, setAudioTrackMuted] = useState(false);
   const [audioTrackOffset, setAudioTrackOffset] = useState(0);
+  const [audioTrackDuration, setAudioTrackDuration] = useState(0);
   const [audioTrackVolume, setAudioTrackVolume] = useState(0.18);
   const [volumePopover, setVolumePopover] = useState(null);
   const [audioSettingsOpen, setAudioSettingsOpen] = useState(false);
@@ -686,7 +687,8 @@ export default function App() {
   const handleCaptionPointerDown = (event, segment, caption, index) => {
     if (timelineTrackLocked) return;
     event.stopPropagation();
-    captionDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index,
+    const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
+    captionDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, edge,
       startX: event.clientX, start: Number(caption.start || 0), end: Number(caption.end || 0),
       laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width,
       duration: segment.duration, moved: false };
@@ -702,9 +704,15 @@ export default function App() {
       setPreviewClipIndex(segment.index);
       return;
     }
-    const length = drag.end - drag.start;
-    const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
-    const nextEnd = nextStart + length;
+    let nextStart = drag.start;
+    let nextEnd = drag.end;
+    if (drag.edge === 'left') nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta));
+    else if (drag.edge === 'right') nextEnd = Math.max(drag.start + 0.1, Math.min(drag.duration, drag.end + delta));
+    else {
+      const length = drag.end - drag.start;
+      nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+      nextEnd = nextStart + length;
+    }
     setCaptionDrafts(current => current.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item));
     setCaptionTimelineByClip(current=>({...current,[segment.clip.name]:(current[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item)}));
     setSelectedCaption({ clipIndex: segment.index, clipName: segment.clip.name, index });
@@ -713,14 +721,34 @@ export default function App() {
   };
   const handleAudioPointerDown = event => {
     if (!audioFile) return;
-    audioDragRef.current = { x: event.clientX, offset: audioTrackOffset, width: event.currentTarget.getBoundingClientRect().width };
+    event.stopPropagation();
+    const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
+    audioDragRef.current = {
+      edge, x: event.clientX, offset: audioTrackOffset,
+      duration: audioTrackDuration || Math.min(totalTimelineDurationRef.current, audioFile.duration || totalTimelineDurationRef.current * 0.45),
+      width: event.currentTarget.parentElement.getBoundingClientRect().width
+    };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const handleAudioPointerUp = event => {
     const drag = audioDragRef.current; if (!drag) return;
     audioDragRef.current = null;
     const delta = (event.clientX - drag.x) / Math.max(1,drag.width) * totalTimelineDurationRef.current;
-    setAudioTrackOffset(Math.max(0,Number((drag.offset+delta).toFixed(2))));
+    const projectDuration = totalTimelineDurationRef.current;
+    let nextOffset = drag.offset;
+    let nextDuration = drag.duration;
+    if (drag.edge === 'left') {
+      const fixedEnd = drag.offset + drag.duration;
+      nextOffset = Math.max(0, Math.min(fixedEnd - 0.1, drag.offset + delta));
+      nextDuration = fixedEnd - nextOffset;
+    } else if (drag.edge === 'right') {
+      nextDuration = Math.max(0.1, Math.min(projectDuration - drag.offset, drag.duration + delta));
+    } else {
+      nextOffset = Math.max(0, Math.min(projectDuration - drag.duration, drag.offset + delta));
+    }
+    setAudioTrackOffset(Number(nextOffset.toFixed(2)));
+    setAudioTrackDuration(Number(nextDuration.toFixed(2)));
+    setProjectEditsConfirmed(false);
   };
   const splitSelectedClip = async () => {
     const clip = job?.clips?.[previewClipIndex];
@@ -1406,7 +1434,7 @@ export default function App() {
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><b>LEGENDAS</b><div className="trackIcons"><button type="button" title="Editar legenda selecionada" disabled={!selectedCaption} onClick={openSelectedCaptionEditor}><Pencil size={12}/></button><button type="button" title="Apagar legenda selecionada" disabled={!selectedCaption} onClick={deleteSelectedCaption}><Minus size={12}/></button><button type="button" title="Adicionar legenda" onClick={addNewCaption}><Plus size={12}/></button></div></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
-                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className={'captionTimelineBlock '+(selectedCaption?.clipName===segment.clip.name&&selectedCaption?.index===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title="Clique para selecionar; use o lápis para editar e arraste para mover" onPointerDown={event=>handleCaptionPointerDown(event,segment,caption,index)} onPointerUp={event=>handleCaptionPointerUp(event,segment,caption,index)}>{caption.text}</button>}))}
+                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className={'captionTimelineBlock '+(selectedCaption?.clipName===segment.clip.name&&selectedCaption?.index===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title="Arraste o bloco para mover; use as bordas para redimensionar" onPointerDown={event=>handleCaptionPointerDown(event,segment,caption,index)} onPointerUp={event=>handleCaptionPointerUp(event,segment,caption,index)}><span className="captionResizeHandle captionResizeLeft" data-resize-edge="left" title="Arraste para ajustar o início"/><span className="captionBlockLabel">{caption.text}</span><span className="captionResizeHandle captionResizeRight" data-resize-edge="right" title="Arraste para ajustar o fim"/></button>}))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
@@ -1423,11 +1451,11 @@ export default function App() {
                     </div>
                     <div className="timelineTrackRow audioTimelineRow">
                       <div className="trackLabel"><b>ÁUDIO</b><div className="trackIcons">
-                        <button type="button" title="Editar áudio" aria-label="Editar áudio" onClick={()=>setAudioSettingsOpen(v=>!v)}><Pencil size={12}/></button><button type="button" title="Adicionar áudio" aria-label="Adicionar áudio" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><Plus size={12}/></button><button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackMuted(false);setAudioSettingsOpen(false);}}><Minus size={13}/></button>
+                        <button type="button" title="Editar áudio" aria-label="Editar áudio" onClick={()=>setAudioSettingsOpen(v=>!v)}><Pencil size={12}/></button><button type="button" title="Adicionar áudio" aria-label="Adicionar áudio" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><Plus size={12}/></button><button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackDuration(0);setAudioTrackMuted(false);setAudioSettingsOpen(false);}}><Minus size={13}/></button>
                       </div><div className="volumeControl"><button type="button" className="volumeIconButton" title="Volume da música" aria-label="Volume da música" aria-expanded={volumePopover==='music'} onClick={()=>setVolumePopover(v=>v==='music'?null:'music')}>{!audioTrackMuted&&audioTrackVolume>0?<Volume2 size={13}/>:<VolumeX size={13}/>}</button>{volumePopover==='music'&&<div className="volumePopover"><label>VOLUME DA MÚSICA <b>{Math.round(audioTrackVolume*100)}%</b></label><input type="range" min="0" max="1" step="0.01" value={audioTrackVolume} onChange={e=>setAudioTrackVolume(Number(e.target.value))}/><button type="button" className="volumeMuteText" onClick={()=>setAudioTrackMuted(v=>!v)}>{audioTrackMuted?'Ativar som':'Mutar'}</button></div>}</div></div>
                       <div className="trackLane audioLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
-                        <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>{setAudioFile(e.target.files?.[0]||null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}/>
-                        {audioFile ? <div className={'audioAssetLane hasAsset '+(audioTrackMuted?'audioMuted':'')} style={{left:(audioTrackOffset/totalDuration*100)+'%',width:Math.max(12,Math.min(100-audioTrackOffset/totalDuration*100,Math.min(100,audioFile.duration?audioFile.duration/totalDuration*100:45)))+'%'}} onPointerDown={handleAudioPointerDown} onPointerUp={handleAudioPointerUp} title="Arraste para ajustar o início da música"><AudioLines size={14}/><span>{audioFile.name}</span><small>↔ arraste</small></div> : <span className="audioEmptyLane"/>}
+                        <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0]||null;setAudioFile(file);setAudioTrackOffset(0);setAudioTrackDuration(file?Math.min(totalTimelineDurationRef.current,file.duration||totalTimelineDurationRef.current*0.45):0);setAudioTrackMuted(false);}}/>
+                        {audioFile ? <div className={'audioAssetLane hasAsset '+(audioTrackMuted?'audioMuted':'')} style={{left:(audioTrackOffset/totalDuration*100)+'%',width:(Math.max(0.1,Math.min(totalDuration-audioTrackOffset,audioTrackDuration||Math.min(totalDuration,audioFile.duration||totalDuration*0.45)))/totalDuration*100)+'%'}} onPointerDown={handleAudioPointerDown} onPointerUp={handleAudioPointerUp} title="Arraste o bloco para mover; use as bordas para redimensionar"><span className="audioResizeHandle audioResizeLeft" data-resize-edge="left" title="Arraste para ajustar o início"/><AudioLines size={14}/><span>{audioFile.name}</span><small>↔ arraste</small><span className="audioResizeHandle audioResizeRight" data-resize-edge="right" title="Arraste para ajustar o fim"/></div> : <span className="audioEmptyLane"/>}
                         <div className="audioLanePlayhead" style={{left:playPercent+'%'}}/>
                       </div>
                     </div>
