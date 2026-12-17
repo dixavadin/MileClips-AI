@@ -70,6 +70,8 @@ export default function App() {
   const [transitionByClip, setTransitionByClip] = useState({});
   const [clipEffect, setClipEffect] = useState('none');
   const [showEffectsPicker, setShowEffectsPicker] = useState(false);
+  const [selectedCaption, setSelectedCaption] = useState(null);
+  const [selectedTextOverlay, setSelectedTextOverlay] = useState(null);
   const [copiedEditSettings, setCopiedEditSettings] = useState(null);
   const [aiEditInstruction, setAiEditInstruction] = useState('');
   const [aiEditBusy, setAiEditBusy] = useState(false);
@@ -650,6 +652,12 @@ export default function App() {
     setProjectEditsConfirmed(false);
   };
   const durationForCaption = () => Math.max(0.1, Number(job?.clips?.[previewClipIndex]?.duration || 0));
+  const openSelectedCaptionEditor = () => {
+    if (!selectedCaption) { setCaptionStatus('Selecione uma legenda na timeline primeiro.'); return; }
+    setPreviewClipIndex(selectedCaption.clipIndex);
+    setCaptionIndex(selectedCaption.index);
+    setCaptionModalOpen(true);
+  };
   const deleteSelectedCaption = () => {
     if (!selectedCaption) return;
     const clip = job?.clips?.[selectedCaption.clipIndex];
@@ -677,12 +685,17 @@ export default function App() {
     if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
     captionDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (Math.abs(delta) < 0.35) return;
+    if (Math.abs(delta) < 0.35) {
+      setSelectedCaption({ clipIndex: segment.index, clipName: segment.clip.name, index });
+      setPreviewClipIndex(segment.index);
+      return;
+    }
     const length = drag.end - drag.start;
     const nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
     const nextEnd = nextStart + length;
     setCaptionDrafts(current => current.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item));
     setCaptionTimelineByClip(current=>({...current,[segment.clip.name]:(current[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item)}));
+    setSelectedCaption({ clipIndex: segment.index, clipName: segment.clip.name, index });
     setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
     setCaptionStatus('Posição da legenda alterada. Use Salvar edição do corte para gravar.');
   };
@@ -773,7 +786,7 @@ export default function App() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
       setCaptionStatus(result.message || 'Corte atualizado.');
-      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut' } } }));
+      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } } }));
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setPreviewUrl('');
@@ -835,6 +848,7 @@ export default function App() {
     textOverlayDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
     if (drag.edge === 'move' && Math.abs(delta) < 0.35) {
+      setSelectedTextOverlay({clipIndex:segment.index,clipName:segment.clip.name,index});
       setPreviewClipIndex(segment.index);
       setTextOverlayDrafts(textOverlayTimelineByClip[segment.clip.name] || []);
       setTextOverlayIndex(index);
@@ -1315,7 +1329,7 @@ export default function App() {
                 return <section className={'capcutTimeline '+(timelineExpanded?'timelineExpanded':'')}>
                   <div className="timelineToolbar">
                     <div className="timelineToolGroup">
-                      <button type="button" title="Adicionar legenda" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Plus size={17}/></button>
+                      <button type="button" title="Adicionar legenda" onClick={addNewCaption}><Plus size={17}/></button>
                       <button type="button" title="Adicionar texto livre à timeline" onClick={addFreeText}><span style={{fontSize:11,fontWeight:800}}>T+</span></button>
                       <span className="toolDivider"/>
                       <button type="button" className={timelineTool==='select'?'toolActive':''} title="Ferramenta de seleção" onClick={()=>setTimelineTool('select')}><MousePointer2 size={16}/></button>
@@ -1326,7 +1340,7 @@ export default function App() {
                       <button type="button" title="Refazer alteração" disabled={!editHistoryRef.current.future.length} onClick={redoTimelineEdit}><Redo2 size={16}/></button>
                       <button type="button" title="Excluir corte selecionado" onClick={()=>{if(window.confirm('Excluir este corte do projeto? O arquivo original será preservado até a limpeza confirmada.'))saveClipState({deleted:true});}}><Trash2 size={16}/></button>
                     </div>
-                    <div className="timelineAssetTools"><label title="Adicionar vídeo à timeline" className="timelineAddVideo"><Video size={15}/><input type="file" accept="video/*" disabled={additionalVideoBusy} onChange={event=>{const selected=event.target.files?.[0];if(selected)addVideoToProject(selected);event.target.value="";}}/></label>
+                    <div className="timelineAssetTools"><input id="timeline-video-import" type="file" accept="video/*" disabled={additionalVideoBusy} onChange={event=>{const selected=event.target.files?.[0];if(selected)addVideoToProject(selected);event.target.value="";}}/>
                       <label title="Adicionar intro"><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/></label>
                       <label title="Adicionar créditos"><Video size={15}/><input type="file" accept="video/*" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/></label>
                       <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>setAudioFile(e.target.files?.[0]||null)}/></label>
@@ -1341,7 +1355,7 @@ export default function App() {
                   <div className="timelineViewport" style={{'--timeline-zoom':timelineZoom/100}}>
                     <div className="timelineRuler" role="slider" aria-label="Posição na linha do tempo" tabIndex={0} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();const global=Math.max(0,Math.min(totalDuration,((event.clientX-rect.left)/rect.width)*totalDuration));const target=segments.find(segment=>global>=segment.offset&&global<=segment.offset+segment.duration)||segments[segments.length-1];if(target){const local=Math.max(0,Math.min(target.duration,global-target.offset));setPreviewClipIndex(target.index);setPlayheadTime(local);if(previewVideoRef.current&&job.clips[previewClipIndex]?.name===target.clip.name){previewVideoRef.current.currentTime=local;timelinePendingSeekRef.current=null;}else timelinePendingSeekRef.current={clipName:target.clip.name,time:local};}}}><span>00:00</span><span>{(totalDuration*.25).toFixed(1)}s</span><span>{(totalDuration*.5).toFixed(1)}s</span><span>{(totalDuration*.75).toFixed(1)}s</span><span>{totalDuration.toFixed(1)}s</span></div>
                     <div className="timelineTrackRow">
-                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Efeitos do corte" onClick={()=>setShowEffectsPicker(v=>!v)}><Sparkles size={12}/></button><button type="button" title={timelineTrackLocked?'Desbloquear faixa':'Bloquear faixa'} onClick={()=>setTimelineTrackLocked(v=>!v)}>{timelineTrackLocked?<Lock size={12}/>:<Lock size={12}/>}</button><button type="button" title={timelineTrackVisible?'Ocultar faixa':'Mostrar faixa'} onClick={()=>setTimelineTrackVisible(v=>!v)}>{timelineTrackVisible?<Eye size={12}/>:<EyeOff size={12}/>}</button><button type="button" title="Diminuir volume original" onClick={()=>setAudioSettings(v=>({...v,original_volume:Math.max(0,Number((v.original_volume-0.1).toFixed(2)))}))}><Minus size={11}/></button><button type="button" title="Aumentar volume original" onClick={()=>setAudioSettings(v=>({...v,original_volume:Math.min(2,Number((v.original_volume+0.1).toFixed(2)))}))}><Plus size={11}/></button><button type="button" title={timelineAudioEnabled?'Silenciar faixa':'Ativar áudio'} onClick={()=>setTimelineAudioEnabled(v=>!v)}>{timelineAudioEnabled?<Volume2 size={12}/>:<VolumeX size={12}/>}</button></div><b>VÍDEO</b></div>
+                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Adicionar vídeo" onClick={()=>document.getElementById('timeline-video-import')?.click()}><Plus size={12}/></button><button type="button" title="Efeitos do corte" onClick={()=>setShowEffectsPicker(v=>!v)}><Sparkles size={12}/></button><button type="button" title={timelineTrackLocked?'Desbloquear faixa':'Bloquear faixa'} onClick={()=>setTimelineTrackLocked(v=>!v)}>{timelineTrackLocked?<Lock size={12}/>:<Lock size={12}/>}</button><button type="button" title={timelineTrackVisible?'Ocultar faixa':'Mostrar faixa'} onClick={()=>setTimelineTrackVisible(v=>!v)}>{timelineTrackVisible?<Eye size={12}/>:<EyeOff size={12}/>}</button><button type="button" title="Diminuir volume original" onClick={()=>setAudioSettings(v=>({...v,original_volume:Math.max(0,Number((v.original_volume-0.1).toFixed(2)))}))}><Minus size={11}/></button><button type="button" title="Aumentar volume original" onClick={()=>setAudioSettings(v=>({...v,original_volume:Math.min(2,Number((v.original_volume+0.1).toFixed(2)))}))}><Plus size={11}/></button><button type="button" title={timelineAudioEnabled?'Silenciar faixa':'Ativar áudio'} onClick={()=>setTimelineAudioEnabled(v=>!v)}>{timelineAudioEnabled?<Volume2 size={12}/>:<VolumeX size={12}/>}</button></div><b>VÍDEO</b></div>
                       <div className={'trackLane videoLane '+(!timelineTrackVisible?'trackHidden':'')} style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         {introFile && <span className="videoAssetBlock introBlock" title={introFile.name}><Clapperboard size={11}/> INTRO</span>}
                         {segments.map((item,index)=><React.Fragment key={item.clip.name}><button type="button" key={item.clip.name} disabled={timelineTrackLocked} className={'videoClipBlock '+(item.index===previewClipIndex?'active':'')} style={{left:(item.offset/totalDuration*100)+'%',width:(item.duration/totalDuration*100)+'%'}} onPointerDown={event=>handleTimelinePointerDown(event,item)} onPointerUp={event=>handleTimelinePointerUp(event,item)} title="Clique para posicionar o cursor; arraste para selecionar o trecho"><span className="filmstripFrames"><i/><i/><i/><i/><i/><i/></span>{selectionRange?.clipName===item.clip.name && <span className="timelineRangeSelection" style={{left:(selectionRange.start/item.duration*100)+'%',width:((selectionRange.end-selectionRange.start)/item.duration*100)+'%'}}/>}<span className="videoClipName">Corte {String(item.index+1).padStart(2,'0')}</span></button>{index < segments.length-1 && <button type="button" className="transitionInlineIcon" style={{left:(((item.offset+item.duration)/totalDuration)*100)+'%'}} title="Configurar transição neste ponto" onClick={()=>{setPreviewClipIndex(item.index);setShowTransitionPicker(true);}}>◆</button>}</React.Fragment>)}
@@ -1353,14 +1367,14 @@ export default function App() {
                     {showEffectsPicker && <div className="transitionPicker"><span>Efeitos do corte selecionado</span><select value={clipEffect} onChange={e=>{setClipEffect(e.target.value);setProjectEditsConfirmed(false);}}><option value="none">Sem efeito</option><option value="grayscale">Preto e branco</option><option value="sepia">Vintage / sépia</option><option value="fade">Fade suave</option><option value="zoom">Zoom dinâmico</option><option value="slide">Slide lateral</option></select><button type="button" className="editSecondary" onClick={saveClipEdits}>Aplicar efeito</button></div>}
                     {showTransitionPicker && <div className="transitionPicker"><span>Após {job.clips[previewClipIndex]?.name || 'corte selecionado'}</span><select value={transitionByClip[job.clips[previewClipIndex]?.name] || 'cut'} onChange={e=>{const clipName=job.clips[previewClipIndex]?.name;setTransitionByClip(current=>({...current,[clipName]:e.target.value}));setProjectEditsConfirmed(false);}}>{transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}{!transitionOptions.length && <option value="cut">Corte seco</option>}</select><button type="button" className="editSecondary" onClick={saveClipEdits} disabled={captionBusy}>Salvar transição</button></div>}
                     <div className="timelineTrackRow">
-                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Encaixe magnético" className={timelineSnap?'trackIconOn':''} onClick={()=>setTimelineSnap(v=>!v)}><Magnet size={12}/></button></div><b>LEGENDAS</b></div>
+                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Faixa de legendas" onClick={()=>{setCaptionIndex(0);setCaptionModalOpen(true);}}><Pencil size={12}/></button><button type="button" title="Editar legenda selecionada" disabled={!selectedCaption} onClick={openSelectedCaptionEditor}><Pencil size={12}/></button><button type="button" title="Apagar legenda selecionada" disabled={!selectedCaption} onClick={deleteSelectedCaption}><Minus size={12}/></button><button type="button" title="Adicionar legenda" onClick={addNewCaption}><Plus size={12}/></button></div><b>LEGENDAS</b></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
-                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className="captionTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste para mover; clique para editar texto e estilo" onPointerDown={event=>handleCaptionPointerDown(event,segment,caption,index)} onPointerUp={event=>handleCaptionPointerUp(event,segment,caption,index)}>{caption.text}</button>}))}
+                        {timelineTrackVisible && segments.map(segment=>(captionTimelineByClip[segment.clip.name]||[]).map((caption,index)=>{const left=((segment.offset+Number(caption.start||0))/totalDuration)*100;const width=Math.max(0.6,((Number(caption.end||0)-Number(caption.start||0))/totalDuration)*100);return <button type="button" key={segment.clip.name+'-'+index} className={'captionTimelineBlock '+(selectedCaption?.clipName===segment.clip.name&&selectedCaption?.index===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title="Clique para selecionar; use o lápis para editar e arraste para mover" onPointerDown={event=>handleCaptionPointerDown(event,segment,caption,index)} onPointerUp={event=>handleCaptionPointerUp(event,segment,caption,index)}>{caption.text}</button>}))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
                     </div>
                     <div className="timelineTrackRow">
-                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Adicionar texto livre" onClick={addFreeText}><Plus size={12}/></button></div><b>TEXTO</b></div>
+                      <div className="trackLabel"><div className="trackIcons"><button type="button" title="Adicionar texto livre" onClick={addFreeText}><Plus size={12}/></button><button type="button" title="Apagar texto selecionado" disabled={!selectedTextOverlay} onClick={()=>{const clip=job?.clips?.[selectedTextOverlay.clipIndex];if(!clip)return;const next=(textOverlayTimelineByClip[clip.name]||[]).filter((_,i)=>i!==selectedTextOverlay.index);setTextOverlayTimelineByClip(v=>({...v,[clip.name]:next}));if(clip.name===job?.clips?.[previewClipIndex]?.name)setTextOverlayDrafts(next);setSelectedTextOverlay(null);setProjectEditsConfirmed(false);}}><Minus size={12}/></button></div><b>TEXTO</b></div>
                       <div className="trackLane freeTextLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         {timelineTrackVisible && segments.map(segment=>(textOverlayTimelineByClip[segment.clip.name]||[]).map((overlay,index)=>{
                           const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
@@ -1372,12 +1386,12 @@ export default function App() {
                     </div>
                     <div className="timelineTrackRow audioTimelineRow">
                       <div className="trackLabel"><div className="trackIcons">
-                        <button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}><Minus size={13}/></button>
+                        <button type="button" title="Diminuir volume da música" onClick={()=>setAudioTrackVolume(v=>Math.max(0,Number((v-0.05).toFixed(2))))}><Minus size={12}/></button><button type="button" title="Aumentar volume da música" onClick={()=>setAudioTrackVolume(v=>Math.min(1,Number((v+0.05).toFixed(2))))}><Plus size={12}/></button><button type="button" title="Remover áudio" disabled={!audioFile} onClick={()=>{setAudioFile(null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}><Minus size={13}/></button>
                         <button type="button" title={audioTrackMuted?'Ativar áudio':'Silenciar áudio'} onClick={()=>setAudioTrackMuted(v=>!v)}>{audioTrackMuted?<VolumeX size={12}/>:<Volume2 size={12}/>}</button>
                       </div><b>ÁUDIO</b></div>
                       <div className="trackLane audioLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         <input id="timeline-audio-import" className="hiddenAudioInput" type="file" accept="audio/*" onChange={e=>{setAudioFile(e.target.files?.[0]||null);setAudioTrackOffset(0);setAudioTrackMuted(false);}}/>
-                        {audioFile ? <div className={'audioAssetLane hasAsset '+(audioTrackMuted?'audioMuted':'')} style={{left:(audioTrackOffset/totalDuration*100)+'%',width:Math.max(12,Math.min(100-audioTrackOffset/totalDuration*100,Math.min(100,audioFile.duration?audioFile.duration/totalDuration*100:45)))+'%'}} onPointerDown={handleAudioPointerDown} onPointerUp={handleAudioPointerUp} title="Arraste para ajustar o início da música"><AudioLines size={14}/><span>{audioFile.name}</span><small>↔ arraste</small></div> : <button type="button" className="audioImportPrompt" onClick={()=>document.getElementById('timeline-audio-import')?.click()}><AudioLines size={14}/> Adicionar áudio</button>}
+                        {audioFile ? <div className={'audioAssetLane hasAsset '+(audioTrackMuted?'audioMuted':'')} style={{left:(audioTrackOffset/totalDuration*100)+'%',width:Math.max(12,Math.min(100-audioTrackOffset/totalDuration*100,Math.min(100,audioFile.duration?audioFile.duration/totalDuration*100:45)))+'%'}} onPointerDown={handleAudioPointerDown} onPointerUp={handleAudioPointerUp} title="Arraste para ajustar o início da música"><AudioLines size={14}/><span>{audioFile.name}</span><small>↔ arraste</small></div> : <span className="audioEmptyLane"/>}
                         <div className="audioLanePlayhead" style={{left:playPercent+'%'}}/>
                       </div>
                     </div>
