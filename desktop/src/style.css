@@ -517,3 +517,26 @@
 .imageResizeHandle:hover{background:#d9fbff}
 .imageResizeLeft{left:0;border-radius:4px 0 0 4px}
 .imageResizeRight{right:0;border-radius:0 4px 4px 0}
+
+/* Botão de volume das faixas: remover fundo claro padrão/foco do navegador. */
+.trackIcons .volumeIconButton,
+.trackIcons .volumeIconButton:focus,
+.trackIcons .volumeIconButton:active,
+.trackIcons .volumeIconButton[aria-expanded="true"]{
+  appearance:none;
+  -webkit-appearance:none;
+  background:transparent !important;
+  background-color:transparent !important;
+  color:#929ba8;
+  border:0;
+  box-shadow:none;
+  outline:none;
+}
+.trackIcons .volumeIconButton:hover{
+  background:#343a45 !important;
+  color:#d5c8ff;
+}
+.trackIcons .volumeIconButton:focus-visible{
+  outline:1px solid #8f82d8;
+  outline-offset:2px;
+}
