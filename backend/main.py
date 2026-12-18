@@ -1253,11 +1253,32 @@ def render_final_project(job_id: str, settings: dict):
             shutil.copy2(final_path, mixed_path)
         else:
             delay_ms = int(audio_offset * 1000)
+            # O fade escolhido para "Áudio / música adicionada" deve ser aplicado
+            # nesta faixa final (a música da timeline), não no áudio interno dos cortes.
+            music_fades = []
+            timeline_cursor = 0.0
+            for _, metadata in active:
+                clip_settings = metadata.get("edit_settings", {}) or {}
+                clip_length = max(0.0, float(metadata.get("clip", {}).get("end", 0) or 0)
+                                  - float(metadata.get("clip", {}).get("start", 0) or 0)
+                                  - float(clip_settings.get("trim_start", 0) or 0)
+                                  - float(clip_settings.get("trim_end", 0) or 0))
+                if clip_settings.get("fade_target") == "music":
+                    fade_in_duration = max(0.0, min(10.0, float(clip_settings.get("fade_in", 0) or 0)))
+                    fade_out_duration = max(0.0, min(10.0, float(clip_settings.get("fade_out", 0) or 0)))
+                    track_clip_start = audio_offset + timeline_cursor
+                    if fade_in_duration > 0:
+                        music_fades.append(f"afade=t=in:st={track_clip_start:.3f}:d={min(fade_in_duration, clip_length):.3f}")
+                    if fade_out_duration > 0:
+                        duration = min(fade_out_duration, clip_length)
+                        music_fades.append(f"afade=t=out:st={max(track_clip_start, track_clip_start + clip_length - duration):.3f}:d={duration:.3f}")
+                timeline_cursor += clip_length
+            music_fade_chain = ("," + ",".join(music_fades)) if music_fades else ""
             mix_filter = (
                 f"[0:a]aresample=async=1:first_pts=0,volume=1.0[original];"
                 f"[1:a]aresample=async=1:first_pts=0,atrim=start=0:duration={audio_duration:.3f},"
                 f"asetpts=PTS-STARTPTS,volume={audio_volume:.3f},"
-                f"adelay={delay_ms}|{delay_ms}[music];"
+                f"adelay={delay_ms}|{delay_ms}{music_fade_chain}[music];"
                 "[original][music]amix=inputs=2:duration=first:dropout_transition=2,"
                 "alimiter=limit=0.95[mix]"
             )
