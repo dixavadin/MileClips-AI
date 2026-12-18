@@ -890,7 +890,7 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, text_overlays: textOverlayDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: fadeTarget, trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } })
+        body: JSON.stringify({ subtitles: captionDrafts, text_overlays: textOverlayDrafts, image_overlays: imageOverlayDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: fadeTarget, trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
