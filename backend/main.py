@@ -1401,6 +1401,7 @@ def get_output_captions(filename: str):
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
     return {"subtitles": data.get("subtitles", []),
             "text_overlays": data.get("text_overlays", []),
+            "image_overlays": data.get("image_overlays", []),
             "approved": bool(data.get("approved", False)),
             "deleted": bool(data.get("deleted", False)),
             "edit_settings": data.get("edit_settings", {})}
