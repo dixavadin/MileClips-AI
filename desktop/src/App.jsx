@@ -3,7 +3,7 @@ import ChatGPTPanel from './ChatGPTPanel.jsx';
 import {
   Scissors, Video, Subtitles, ScanFace, Music2, Zap, FolderOpen, Play,
   CheckCircle2, AlertCircle, Loader2, Download, Clapperboard, Settings2,
-  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, Minus, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, ZoomIn, ZoomOut, Pencil, Maximize2, Minimize2, AudioLines
+  MonitorPlay, Link as LinkIcon, Sparkles, ArrowUp, ArrowDown, Plus, Minus, MousePointer2, Undo2, Redo2, Scissors as SplitIcon, Trash2, Lock, Eye, EyeOff, Volume2, VolumeX, ZoomIn, ZoomOut, Pencil, Maximize2, Minimize2, AudioLines, Image as ImageIcon
 } from 'lucide-react';
 
 const API = 'http://127.0.0.1:8765';
