@@ -842,9 +842,6 @@ export default function App() {
     // Reproduz os fades em tempo real durante a revisão na timeline.
     // O cálculo usa o tempo local do corte atual, sem alterar a imagem.
     const currentClip = (job?.clips || [])[previewClipIndex];
-    const clipOffset = (job?.clips || []).slice(0, previewClipIndex).reduce(
-      (sum, clip) => sum + (clipStates[clip.name]?.deleted ? 0 : Number(clip.duration || 0)), 0
-    );
     const clipLocalTime = Math.max(0, projectTime - clipOffset);
     const clipSettings = clipStates[currentClip?.name]?.edit_settings || {};
     const selectedFadeTarget = clipSettings.fade_target || (currentClip?.name === job?.clips?.[previewClipIndex]?.name ? fadeTarget : 'original');
