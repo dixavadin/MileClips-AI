@@ -509,3 +509,11 @@
 .imageOverlayFields input[type=range]{width:100%;accent-color:#5cc4d5}
 .imageEffectSelect{grid-column:1/-1}
 @media(max-width:560px){.imageOverlayFields{grid-template-columns:1fr}}
+
+/* Redimensionamento temporal dos elementos da faixa IMAGEM. */
+.imageTimelineBlock{padding-left:9px;padding-right:9px;touch-action:none}
+.imageTimelineName{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imageResizeHandle{position:absolute;top:0;bottom:0;width:7px;background:rgba(225,250,255,.42);cursor:ew-resize;z-index:3}
+.imageResizeHandle:hover{background:#d9fbff}
+.imageResizeLeft{left:0;border-radius:4px 0 0 4px}
+.imageResizeRight{right:0;border-radius:0 4px 4px 0}
