@@ -957,7 +957,8 @@ export default function App() {
   const handleImagePointerDown = (event, segment, overlay, index) => {
     if (timelineTrackLocked) return;
     event.stopPropagation();
-    imageDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, startX: event.clientX,
+    const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
+    imageDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, edge, startX: event.clientX,
       start: Number(overlay.start || 0), end: Number(overlay.end || 0),
       laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width, duration: segment.duration };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -967,18 +968,25 @@ export default function App() {
     if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
     imageDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (Math.abs(delta) < 0.25) {
+    if (drag.edge === 'move' && Math.abs(delta) < 0.25) {
       setSelectedImageOverlay({ clipIndex: segment.index, clipName: segment.clip.name, index });
       setPreviewClipIndex(segment.index); return;
     }
-    const length = drag.end - drag.start;
-    const start = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+    let nextStart = drag.start;
+    let nextEnd = drag.end;
+    if (drag.edge === 'left') nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta));
+    else if (drag.edge === 'right') nextEnd = Math.max(drag.start + 0.1, Math.min(drag.duration, drag.end + delta));
+    else {
+      const length = drag.end - drag.start;
+      nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+      nextEnd = nextStart + length;
+    }
     const base = imageOverlayTimelineByClip[segment.clip.name] || [];
-    const updated = base.map((item, i) => i === index ? { ...item, start: Number(start.toFixed(3)), end: Number((start + length).toFixed(3)) } : item);
+    const updated = base.map((item, i) => i === index ? { ...item, start: Number(nextStart.toFixed(3)), end: Number(nextEnd.toFixed(3)) } : item);
     setImageOverlayTimelineByClip(current => ({ ...current, [segment.clip.name]: updated }));
     if (job?.clips?.[previewClipIndex]?.name === segment.clip.name) setImageOverlayDrafts(updated);
     setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
-    setCaptionStatus('Duração/posição temporal da imagem alterada. Salve as edições para confirmar.');
+    setCaptionStatus(drag.edge === 'move' ? 'Imagem reposicionada na timeline.' : 'Duração da imagem ajustada pela borda na timeline. Salve as edições para confirmar.');
   };
 
   const addFreeText = () => {
@@ -1561,7 +1569,7 @@ export default function App() {
                         {timelineTrackVisible && segments.map(segment=>(imageOverlayTimelineByClip[segment.clip.name]||[]).map((overlay,index)=>{
                           const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
                           const width=Math.max(0.8,((Number(overlay.end||0)-Number(overlay.start||0))/totalDuration)*100);
-                          return <button type="button" key={segment.clip.name+'-image-'+index} className={'imageTimelineBlock '+(selectedImageOverlay?.clipName===segment.clip.name&&selectedImageOverlay?.index===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={overlay.name||'Imagem sobreposta — clique para selecionar e arraste para mover'} onPointerDown={event=>handleImagePointerDown(event,segment,overlay,index)} onPointerUp={event=>handleImagePointerUp(event,segment,overlay,index)}><ImageIcon size={11}/><span>{overlay.name||'Imagem'}</span></button>;
+                          return <button type="button" key={segment.clip.name+'-image-'+index} className={'imageTimelineBlock '+(selectedImageOverlay?.clipName===segment.clip.name&&selectedImageOverlay?.index===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={overlay.name||'Arraste para mover; arraste as bordas para ajustar a duração'} onPointerDown={event=>handleImagePointerDown(event,segment,overlay,index)} onPointerUp={event=>handleImagePointerUp(event,segment,overlay,index)}><span className="imageResizeHandle imageResizeLeft" data-resize-edge="left" title="Arraste para ajustar o início"/><ImageIcon size={11}/><span className="imageTimelineName">{overlay.name||'Imagem'}</span><span className="imageResizeHandle imageResizeRight" data-resize-edge="right" title="Arraste para ajustar o fim"/></button>;
                         }))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
@@ -1687,11 +1695,9 @@ export default function App() {
       </div>}
       {imageOverlayModalOpen && imageOverlayDrafts[imageOverlayIndex] && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setImageOverlayModalOpen(false);}}>
         <section className="captionModal imageOverlayModal" role="dialog" aria-modal="true" aria-labelledby="imageOverlayTitle">
-          <div className="captionModalHead"><div><span className="fieldLabel">SOBREPOSIÇÃO DE IMAGEM</span><h2 id="imageOverlayTitle">Editar imagem</h2><p>{imageOverlayDrafts[imageOverlayIndex].name || 'Imagem'} · aparece sobre o vídeo no intervalo definido.</p></div><button type="button" className="modalClose" onClick={()=>setImageOverlayModalOpen(false)}>×</button></div>
+          <div className="captionModalHead"><div><span className="fieldLabel">SOBREPOSIÇÃO DE IMAGEM</span><h2 id="imageOverlayTitle">Editar imagem</h2><p>{imageOverlayDrafts[imageOverlayIndex].name || 'Imagem'} · arraste o bloco na timeline para posicionar e use as bordas para ajustar a duração.</p></div><button type="button" className="modalClose" onClick={()=>setImageOverlayModalOpen(false)}>×</button></div>
           <div className="imageOverlayFields">
-            <label>Início (s)<input type="number" min="0" step="0.1" value={imageOverlayDrafts[imageOverlayIndex].start} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,start:Math.max(0,Math.min(Number(it.end)-0.1,Number(e.target.value)||0))}:it))}/></label>
-            <label>Fim (s)<input type="number" min="0.1" step="0.1" value={imageOverlayDrafts[imageOverlayIndex].end} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,end:Math.max(Number(it.start)+0.1,Math.min(Number(job?.clips?.[previewClipIndex]?.duration||0),Number(e.target.value)||0))}:it))}/></label>
-            <label>Largura (%)<input type="number" min="2" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.width??22} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,width:Math.max(2,Math.min(100,Number(e.target.value)||2))}}:it))}/></label>
+            <label>Tamanho na tela (%)<input type="number" min="2" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.width??22} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,width:Math.max(2,Math.min(100,Number(e.target.value)||2))}}:it))}/></label>
             <label>Posição horizontal (%)<input type="range" min="0" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.x??72} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,x:Number(e.target.value)}}:it))}/></label>
             <label>Posição vertical (%)<input type="range" min="0" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.y??72} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,y:Number(e.target.value)}}:it))}/></label>
             <label>Opacidade (%)<input type="range" min="0" max="100" value={Math.round((imageOverlayDrafts[imageOverlayIndex].style?.opacity??1)*100)} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,opacity:Number(e.target.value)/100}}:it))}/></label>
