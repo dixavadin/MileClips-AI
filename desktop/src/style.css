@@ -571,3 +571,24 @@
   outline:1px solid #8f82d8;
   outline-offset:2px;
 }
+
+/* Controles da faixa VÍDEO sempre em uma única linha. */
+.trackIcons.videoTrackIcons{
+  display:flex;
+  flex-wrap:nowrap;
+  align-items:center;
+  gap:3px;
+  width:max-content;
+  max-width:none;
+  white-space:nowrap;
+}
+.trackIcons.videoTrackIcons .volumeControl{
+  flex:0 0 17px;
+  width:17px;
+  min-width:17px;
+}
+.trackIcons.videoTrackIcons .volumeIconButton{
+  width:17px;
+  min-width:17px;
+  height:16px;
+}
