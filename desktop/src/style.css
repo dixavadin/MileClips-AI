@@ -540,3 +540,34 @@
   outline:1px solid #8f82d8;
   outline-offset:2px;
 }
+
+/* Ícone de volume da faixa ÁUDIO integrado ao grupo de ações:
+   fundo transparente em todos os estados, sem o retângulo branco do navegador. */
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton,
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton:visited,
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton:focus,
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton:active,
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton[aria-expanded="true"]{
+  appearance:none !important;
+  -webkit-appearance:none !important;
+  width:17px !important;
+  height:16px !important;
+  min-width:17px !important;
+  min-height:16px !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:none !important;
+  background-color:transparent !important;
+  box-shadow:none !important;
+  outline:none;
+  color:#929ba8 !important;
+}
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton:hover{
+  background:transparent !important;
+  color:#d5c8ff !important;
+}
+.audioTimelineRow .trackIcons .volumeControl .volumeIconButton:focus-visible{
+  outline:1px solid #8f82d8;
+  outline-offset:2px;
+}
