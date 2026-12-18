@@ -490,7 +490,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         image_path = Path(str(item.get("path", ""))).resolve()
         if image_path.is_file() and IMAGE_ASSETS.resolve() in image_path.parents:
             image_inputs.append((item, image_path, image_base_index + len(image_inputs)))
-            command += ["-i", str(image_path)]
+            command += ["-loop", "1", "-i", str(image_path)]
     filters = [video_filter]
     current_video = "v"
     for image_index, (item, image_path, input_index) in enumerate(image_inputs):
