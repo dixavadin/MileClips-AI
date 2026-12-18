@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output"
 INPUTS = ROOT / "inputs"
 MUSIC = ROOT / "assets" / "music"
+IMAGE_ASSETS = OUTPUT / ".image_assets"
 # Cookies are private local credentials; keep them outside the repository.
 if os.name == "nt":
     USER_DATA = Path(os.getenv("APPDATA", str(Path.home()))) / "MileClips AI"
@@ -30,7 +31,7 @@ def get_youtube_browser() -> str:
         return browser if browser in YOUTUBE_BROWSERS else "edge"
     except (OSError, ValueError, TypeError):
         return "edge"
-for folder in (OUTPUT, INPUTS, MUSIC):
+for folder in (OUTPUT, INPUTS, MUSIC, IMAGE_ASSETS):
     folder.mkdir(parents=True, exist_ok=True)
 
 JOBS: dict[str, dict] = {}
@@ -410,7 +411,8 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 
 def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
                 transcript: list, music: Optional[Path], blur_background: bool,
-                edit_settings: Optional[dict] = None, text_overlays: Optional[list] = None):
+                edit_settings: Optional[dict] = None, text_overlays: Optional[list] = None,
+                image_overlays: Optional[list] = None):
     start, end = float(clip["start"]), float(clip["end"])
     clip_duration = max(0.1, end - start)
     if blur_background:
@@ -482,7 +484,43 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     has_music = bool(music and music.exists())
     if has_music:
         command += ["-stream_loop", "-1", "-i", str(music)]
+    image_inputs = []
+    image_base_index = 2 if has_music else 1
+    for item in (image_overlays or []):
+        image_path = Path(str(item.get("path", ""))).resolve()
+        if image_path.is_file() and IMAGE_ASSETS.resolve() in image_path.parents:
+            image_inputs.append((item, image_path, image_base_index + len(image_inputs)))
+            command += ["-i", str(image_path)]
     filters = [video_filter]
+    current_video = "v"
+    for image_index, (item, image_path, input_index) in enumerate(image_inputs):
+        style = item.get("style") or {}
+        width = max(2, min(100, float(style.get("width", 22)))) * 10.8
+        x = max(0, min(100, float(style.get("x", 72)))) * 10.8
+        y = max(0, min(100, float(style.get("y", 78)))) * 19.2
+        opacity = max(0.0, min(1.0, float(style.get("opacity", 1))))
+        effect = str(style.get("effect", "none"))
+        if effect not in {"none", "fade", "zoom", "grayscale"}: effect = "none"
+        local_start = max(0.0, float(item.get("start", 0)))
+        local_end = min(clip_duration, float(item.get("end", clip_duration)))
+        if local_end <= local_start: continue
+        image_label = f"img{image_index}"
+        filters.append(f"[{input_index}:v]format=rgba,scale={int(width)}:-1, colorchannelmixer=aa={opacity:.3f}[{image_label}]")
+        next_label = f"vimg{image_index}"
+        enable = f"between(t,{local_start:.3f},{local_end:.3f})"
+        if effect == "fade":
+            filters.append(f"[{image_label}]fade=t=in:st={local_start:.3f}:d=0.35:alpha=1,fade=t=out:st={max(local_start,local_end-0.35):.3f}:d=0.35:alpha=1[{image_label}f]")
+            image_label += "f"
+        elif effect == "zoom":
+            filters.append(f"[{image_label}]scale=w='iw*(1+0.08*sin(2*PI*t))':h=-1:eval=frame[{image_label}z]")
+            image_label += "z"
+        elif effect == "grayscale":
+            filters.append(f"[{image_label}]hue=s=0[{image_label}g]")
+            image_label += "g"
+        filters.append(f"[{current_video}][{image_label}]overlay=x='min(W-w,max(0,{x:.1f}))':y='min(H-h,max(0,{y:.1f}))':enable='{enable}':eof_action=pass[{next_label}]")
+        current_video = next_label
+    if current_video != "v": filters.append(f"[{current_video}]format=yuv420p[vout]")
+    video_map = "vout" if current_video != "v" else "v"
     has_source_audio = bool(info.get("has_audio")) and not bool(edit_settings.get("mute_original_audio", False))
     if has_music and has_source_audio:
         audio_graph = (
@@ -506,7 +544,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     else:
         audio_graph = ""
         filters.append(audio_graph)
-    command += ["-t", str(clip_duration), "-filter_complex", ";".join(filters), "-map", "[v]"]
+    command += ["-t", str(clip_duration), "-filter_complex", ";".join(filters), "-map", f"[{video_map}]"]
     if audio_graph:
         command += ["-map", "[a]", "-c:a", "aac", "-b:a", "128k"]
     else:
@@ -1156,6 +1194,8 @@ def render_final_project(job_id: str, settings: dict):
              "text": str(item.get("text", "")), "style": item.get("style", {})}
             for item in metadata.get("text_overlays", []) if str(item.get("text", "")).strip()
         ]
+        image_overlays = [{**item, "path": str((IMAGE_ASSETS / str(metadata.get("job_id", "")) / str(item.get("file", ""))).resolve())}
+                          for item in metadata.get("image_overlays", [])]
         music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
         final_clip_path = work / f"final_composite_{clip_index:02d}.mp4"
         previous_transition = "cut"
@@ -1167,7 +1207,7 @@ def render_final_project(job_id: str, settings: dict):
         render_clip(source_video, edited_clip, final_clip_path, metadata["info"],
                     bool(metadata.get("captions", True)), transcript, music,
                     bool(metadata.get("face_tracking", True)), edit_settings=edit_settings,
-                    text_overlays=text_overlays)
+                    text_overlays=text_overlays, image_overlays=image_overlays)
         rendered_clips.append(final_clip_path)
     segments.extend(rendered_clips)
     if folder.exists():
@@ -1321,6 +1361,37 @@ def get_output_file(filename: str) -> Path:
     return path
 
 
+@app.post("/outputs/{filename}/images")
+async def upload_timeline_image(filename: str, file: UploadFile = File(...)):
+    output = get_output_file(filename)
+    metadata_path = output.with_suffix(".captions.json")
+    data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if file.content_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
+        raise HTTPException(400, "Envie uma imagem PNG, JPG, WEBP ou GIF.")
+    raw = await file.read(12 * 1024 * 1024 + 1)
+    if not raw or len(raw) > 12 * 1024 * 1024:
+        raise HTTPException(400, "A imagem deve ter até 12 MB.")
+    extension = {"image/png":"png", "image/jpeg":"jpg", "image/webp":"webp", "image/gif":"gif"}[file.content_type]
+    file_name = uuid.uuid4().hex + "." + extension
+    folder = IMAGE_ASSETS / str(data.get("job_id", ""))
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / file_name).write_bytes(raw)
+    return {"file": file_name, "url": f"/outputs/{filename}/images/{file_name}", "name": file.filename or file_name}
+
+
+@app.get("/outputs/{filename}/images/{image_name}")
+def get_timeline_image(filename: str, image_name: str):
+    output = get_output_file(filename)
+    metadata_path = output.with_suffix(".captions.json")
+    if not metadata_path.is_file() or not re.fullmatch(r"[a-f0-9]{32}\\.(png|jpg|jpeg|webp|gif)", image_name):
+        raise HTTPException(404, "Imagem não encontrada.")
+    data = json.loads(metadata_path.read_text(encoding="utf-8"))
+    path = (IMAGE_ASSETS / str(data.get("job_id", "")) / image_name).resolve()
+    if IMAGE_ASSETS.resolve() not in path.parents or not path.is_file():
+        raise HTTPException(404, "Imagem não encontrada.")
+    return FileResponse(path, headers={"Cache-Control":"no-store"})
+
+
 @app.get("/outputs/{filename}/captions")
 def get_output_captions(filename: str):
     output = get_output_file(filename)
@@ -1382,6 +1453,30 @@ def update_output_captions(filename: str, payload: dict):
                                  "saturation": saturation, "original_volume": original_volume,
                                  "music_volume": music_volume,
                                  "effect": str(settings.get("effect", "none")) if str(settings.get("effect", "none")) in {"none", "grayscale", "sepia", "fade", "zoom", "slide"} else "none"}
+    if "image_overlays" in payload:
+        overlays = payload.get("image_overlays")
+        if not isinstance(overlays, list) or len(overlays) > 100:
+            raise HTTPException(400, "A faixa de imagens aceita até 100 elementos.")
+        cleaned_images = []
+        clip_duration = float(data["clip"]["end"]) - float(data["clip"]["start"])
+        for item in overlays:
+            file_name = str(item.get("file", ""))
+            if not re.fullmatch(r"[a-f0-9]{32}\\.(png|jpg|jpeg|webp|gif)", file_name):
+                raise HTTPException(400, "Arquivo de imagem inválido.")
+            if not (IMAGE_ASSETS / str(data.get("job_id", "")) / file_name).is_file():
+                raise HTTPException(404, "Imagem da sobreposição não encontrada.")
+            start_at, end_at = float(item.get("start", 0)), float(item.get("end", 0))
+            style = item.get("style") or {}
+            if start_at < 0 or end_at <= start_at or end_at > clip_duration:
+                raise HTTPException(400, "Tempo da imagem inválido ou fora do corte.")
+            width, x, y = float(style.get("width", 22)), float(style.get("x", 72)), float(style.get("y", 78))
+            opacity = float(style.get("opacity", 1))
+            effect = str(style.get("effect", "none"))
+            if not 2 <= width <= 100 or not 0 <= x <= 100 or not 0 <= y <= 100 or not 0 <= opacity <= 1 or effect not in {"none", "fade", "zoom", "grayscale"}:
+                raise HTTPException(400, "Tamanho, posição ou efeito da imagem inválido.")
+            cleaned_images.append({"file": file_name, "start": round(start_at, 3), "end": round(end_at, 3),
+                                   "style": {"width": width, "x": x, "y": y, "opacity": opacity, "effect": effect}})
+        data["image_overlays"] = cleaned_images
     if "text_overlays" in payload:
         overlays = payload.get("text_overlays")
         if not isinstance(overlays, list) or len(overlays) > 100:
