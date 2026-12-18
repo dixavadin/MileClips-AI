@@ -838,6 +838,26 @@ export default function App() {
       audio.pause();
       return;
     }
+
+    // Reproduz os fades em tempo real durante a revisão na timeline.
+    // O cálculo usa o tempo local do corte atual, sem alterar a imagem.
+    const currentClip = (job?.clips || [])[previewClipIndex];
+    const clipOffset = (job?.clips || []).slice(0, previewClipIndex).reduce(
+      (sum, clip) => sum + (clipStates[clip.name]?.deleted ? 0 : Number(clip.duration || 0)), 0
+    );
+    const clipLocalTime = Math.max(0, projectTime - clipOffset);
+    const clipSettings = clipStates[currentClip?.name]?.edit_settings || {};
+    const selectedFadeTarget = clipSettings.fade_target || (currentClip?.name === job?.clips?.[previewClipIndex]?.name ? fadeTarget : 'original');
+    const selectedFadeIn = Math.max(0, Number(clipSettings.fade_in ?? (currentClip?.name === job?.clips?.[previewClipIndex]?.name ? fadeIn : 0)) || 0);
+    const selectedFadeOut = Math.max(0, Number(clipSettings.fade_out ?? (currentClip?.name === job?.clips?.[previewClipIndex]?.name ? fadeOut : 0)) || 0);
+    const clipDuration = Math.max(0, Number(currentClip?.duration || video.duration || 0));
+    let fadeGain = 1;
+    if (selectedFadeTarget === 'music') {
+      if (selectedFadeIn > 0 && clipLocalTime < selectedFadeIn) fadeGain = Math.min(fadeGain, clipLocalTime / selectedFadeIn);
+      if (selectedFadeOut > 0 && clipDuration - clipLocalTime < selectedFadeOut) fadeGain = Math.min(fadeGain, Math.max(0, (clipDuration - clipLocalTime) / selectedFadeOut));
+      audio.volume = Math.max(0, Math.min(1, audioTrackVolume * fadeGain));
+    }
+
     if (Math.abs(audio.currentTime - sourceTime) > 0.2) audio.currentTime = sourceTime;
     if (!video.paused && audio.paused) audio.play().catch(() => {});
   };
