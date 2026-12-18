@@ -944,7 +944,7 @@ export default function App() {
       if (!response.ok) throw new Error('Falha no envio (HTTP ' + response.status + '): ' + (result.detail || 'O backend não aceitou a imagem.'));
       if (!result.file) throw new Error('O backend recebeu a solicitação, mas não retornou o arquivo da imagem.');
       const start = Math.max(0, Math.min(Math.max(0, Number(clip.duration || 0) - 0.5), Number(playheadTime || 0)));
-      const next = { file: result.file, name: result.name || selectedFile.name, start, end: Math.min(Number(clip.duration || 0), start + 3), style: { width: 22, x: 72, y: 72, opacity: 1, effect: 'none' } };
+      const next = { file: result.file, name: result.name || selectedFile.name, previewSrc: URL.createObjectURL(selectedFile), start, end: Math.min(Number(clip.duration || 0), start + 3), style: { width: 22, x: 72, y: 72, opacity: 1, effect: 'none' } };
       const updated = [...(imageOverlayTimelineByClip[clip.name] || imageOverlayDrafts), next];
       setImageOverlayDrafts(updated); setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: updated }));
       setImageOverlayIndex(updated.length - 1);
@@ -1458,7 +1458,8 @@ export default function App() {
                     )}
                     {timelineTrackVisible && imageOverlayDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <img className="previewImageOverlay" key={job.clips[previewClipIndex]?.name+'-image-'+index}
-                        src={API + '/outputs/' + encodeURIComponent(job.clips[previewClipIndex].name) + '/images/' + item.file}
+                        src={item.previewSrc || (API + '/outputs/' + encodeURIComponent(job.clips[previewClipIndex].name) + '/images/' + item.file)}
+                        onError={() => setCaptionStatus('Não foi possível carregar a imagem da sobreposição. Reenvie o arquivo e tente novamente.')}
                         alt={item.name || 'Imagem sobreposta'} style={{ left: Math.min(Number(item.style?.x ?? 72), 100-Number(item.style?.width ?? 22))+'%', top: Math.min(Number(item.style?.y ?? 72), 100-Number(item.style?.width ?? 22))+'%', width: (Number(item.style?.width ?? 22))+'%', opacity: Number(item.style?.opacity ?? 1), filter: item.style?.effect === 'grayscale' ? 'grayscale(1)' : 'none', animation: item.style?.effect === 'zoom' ? 'imageOverlayZoom 1.8s ease-in-out infinite alternate' : 'none' }} />
                     )}
                     {timelineTrackVisible && textOverlayDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
