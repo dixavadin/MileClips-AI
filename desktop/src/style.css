@@ -495,3 +495,17 @@
 
 .fadeTargetRow{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 12px;color:#aeb8cb;font-size:11px;font-weight:700}
 .fadeTargetRow select{min-width:190px;background:#111827;color:#e8edf7;border:1px solid #39445a;border-radius:6px;padding:7px 10px;font:inherit}
+
+/* Faixa de imagens sobrepostas na timeline e prévia. */
+.imageLane{height:38px;background:#171b22;position:relative}
+.imageTimelineBlock{position:absolute;top:5px;height:28px;display:flex;align-items:center;gap:5px;overflow:hidden;padding:0 8px;border:1px solid #4d9eb0;border-radius:4px;background:linear-gradient(110deg,#176879,#258ba0);color:#e5fbff;font-size:9px;cursor:grab;touch-action:none;user-select:none}
+.imageTimelineBlock span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imageTimelineBlock.selected{outline:2px solid #8be6f4;outline-offset:2px;z-index:5}
+.previewImageOverlay{position:absolute;z-index:7;height:auto;max-width:100%;object-fit:contain;pointer-events:none;user-select:none}
+@keyframes imageOverlayZoom{from{scale:1}to{scale:1.12}}
+.imageOverlayFields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0}
+.imageOverlayFields label{display:flex;flex-direction:column;gap:7px;color:#aeb8cb;font-size:10px;font-weight:700}
+.imageOverlayFields input[type=number],.imageOverlayFields select{width:100%;min-width:0;background:#101725;color:#eef1fa;border:1px solid #39445a;border-radius:7px;padding:9px;font:inherit}
+.imageOverlayFields input[type=range]{width:100%;accent-color:#5cc4d5}
+.imageEffectSelect{grid-column:1/-1}
+@media(max-width:560px){.imageOverlayFields{grid-template-columns:1fr}}
