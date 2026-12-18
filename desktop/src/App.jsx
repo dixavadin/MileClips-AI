@@ -1453,6 +1453,11 @@ export default function App() {
                     {captions && timelineTrackVisible && captionDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className="previewCaptionOverlay" key={job.clips[previewClipIndex]?.name+'-preview-caption-'+index} style={{ fontSize: `${Math.max(12, Math.min(96, Number(item.style?.font_size || 66))) * 0.17}px`, color: item.style?.color || '#FFFFFF', fontFamily: item.style?.font_family || 'Arial, sans-serif' }}>{item.text}</div>
                     )}
+                    {timelineTrackVisible && imageOverlayDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
+                      <img className="previewImageOverlay" key={job.clips[previewClipIndex]?.name+'-image-'+index}
+                        src={API + '/outputs/' + encodeURIComponent(job.clips[previewClipIndex].name) + '/images/' + item.file}
+                        alt={item.name || 'Imagem sobreposta'} style={{ left: (Number(item.style?.x ?? 72)/100*100)+'%', top: (Number(item.style?.y ?? 72)/100*100)+'%', width: (Number(item.style?.width ?? 22))+'%', opacity: Number(item.style?.opacity ?? 1), filter: item.style?.effect === 'grayscale' ? 'grayscale(1)' : 'none', animation: item.style?.effect === 'zoom' ? 'imageOverlayZoom 1.8s ease-in-out infinite alternate' : 'none' }} />
+                    )}
                     {timelineTrackVisible && textOverlayDrafts.filter(item => playheadTime >= Number(item.start || 0) && playheadTime < Number(item.end || 0)).map((item,index) =>
                       <div className={'previewFreeTextOverlay previewFreeText-'+(item.style?.position||'center')} key={job.clips[previewClipIndex]?.name+'-free-text-'+index} style={{ fontSize: `${Math.max(12,Math.min(96,Number(item.style?.font_size||66)))*0.17}px`, color:item.style?.color||'#FFFFFF', fontFamily:item.style?.font_family||'Arial, sans-serif' }}>{item.text}</div>
                     )}
@@ -1537,6 +1542,22 @@ export default function App() {
                           const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
                           const width=Math.max(0.8,((Number(overlay.end||0)-Number(overlay.start||0))/totalDuration)*100);
                           return <button type="button" key={segment.clip.name+'-text-'+index} className="freeTextTimelineBlock" style={{left:left+'%',width:width+'%'}} title="Arraste o bloco para mover; use as bordas para redimensionar; clique para editar" onPointerDown={event=>handleTextOverlayPointerDown(event,segment,overlay,index)} onPointerUp={event=>handleTextOverlayPointerUp(event,segment,overlay,index)}><span className="freeTextResizeHandle freeTextResizeLeft" data-resize-edge="left" title="Arraste para ajustar o início"/><span className="freeTextBlockLabel">{overlay.text}</span><span className="freeTextResizeHandle freeTextResizeRight" data-resize-edge="right" title="Arraste para ajustar o fim"/></button>;
+                        }))}
+                        <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
+                      </div>
+                    </div>
+                    <div className="timelineTrackRow imageTimelineRow">
+                      <div className="trackLabel"><b>IMAGEM</b><div className="trackIcons">
+                        <input id="timeline-image-import" className="hiddenAudioInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" onChange={event=>{const file=event.target.files?.[0];if(file)addTimelineImage(file);event.target.value='';}}/>
+                        <button type="button" title="Adicionar imagem" onClick={()=>document.getElementById('timeline-image-import')?.click()}><Plus size={12}/></button>
+                        <button type="button" title="Editar imagem selecionada" disabled={!selectedImageOverlay} onClick={()=>{const clip=job?.clips?.[selectedImageOverlay.clipIndex];if(!clip)return;setPreviewClipIndex(selectedImageOverlay.clipIndex);setImageOverlayDrafts(imageOverlayTimelineByClip[clip.name]||[]);setImageOverlayIndex(selectedImageOverlay.index);setImageOverlayModalOpen(true);}}><Pencil size={12}/></button>
+                        <button type="button" title="Remover imagem selecionada" disabled={!selectedImageOverlay} onClick={()=>{const clip=job?.clips?.[selectedImageOverlay.clipIndex];if(!clip)return;const next=(imageOverlayTimelineByClip[clip.name]||[]).filter((_,i)=>i!==selectedImageOverlay.index);setImageOverlayTimelineByClip(v=>({...v,[clip.name]:next}));if(clip.name===job?.clips?.[previewClipIndex]?.name)setImageOverlayDrafts(next);setSelectedImageOverlay(null);setProjectEditsConfirmed(false);}}><Minus size={12}/></button>
+                      </div></div>
+                      <div className="trackLane imageLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
+                        {timelineTrackVisible && segments.map(segment=>(imageOverlayTimelineByClip[segment.clip.name]||[]).map((overlay,index)=>{
+                          const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
+                          const width=Math.max(0.8,((Number(overlay.end||0)-Number(overlay.start||0))/totalDuration)*100);
+                          return <button type="button" key={segment.clip.name+'-image-'+index} className={'imageTimelineBlock '+(selectedImageOverlay?.clipName===segment.clip.name&&selectedImageOverlay?.index===index?'selected':'')} style={{left:left+'%',width:width+'%'}} title={overlay.name||'Imagem sobreposta — clique para selecionar e arraste para mover'} onPointerDown={event=>handleImagePointerDown(event,segment,overlay,index)} onPointerUp={event=>handleImagePointerUp(event,segment,overlay,index)}><ImageIcon size={11}/><span>{overlay.name||'Imagem'}</span></button>;
                         }))}
                         <div className="timelinePlayhead captionPlayhead" style={{left:playPercent+'%'}}><i/></div>
                       </div>
@@ -1658,6 +1679,25 @@ export default function App() {
               <button type="button" className="editSecondary" onClick={()=>setTextOverlayModalOpen(false)}>Fechar</button>
             </div>
           </>}
+        </section>
+      </div>}
+      {imageOverlayModalOpen && imageOverlayDrafts[imageOverlayIndex] && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setImageOverlayModalOpen(false);}}>
+        <section className="captionModal imageOverlayModal" role="dialog" aria-modal="true" aria-labelledby="imageOverlayTitle">
+          <div className="captionModalHead"><div><span className="fieldLabel">SOBREPOSIÇÃO DE IMAGEM</span><h2 id="imageOverlayTitle">Editar imagem</h2><p>{imageOverlayDrafts[imageOverlayIndex].name || 'Imagem'} · aparece sobre o vídeo no intervalo definido.</p></div><button type="button" className="modalClose" onClick={()=>setImageOverlayModalOpen(false)}>×</button></div>
+          <div className="imageOverlayFields">
+            <label>Início (s)<input type="number" min="0" step="0.1" value={imageOverlayDrafts[imageOverlayIndex].start} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,start:Math.max(0,Math.min(Number(it.end)-0.1,Number(e.target.value)||0))}:it))}/></label>
+            <label>Fim (s)<input type="number" min="0.1" step="0.1" value={imageOverlayDrafts[imageOverlayIndex].end} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,end:Math.max(Number(it.start)+0.1,Math.min(Number(job?.clips?.[previewClipIndex]?.duration||0),Number(e.target.value)||0))}:it))}/></label>
+            <label>Largura (%)<input type="number" min="2" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.width??22} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,width:Math.max(2,Math.min(100,Number(e.target.value)||2))}}:it))}/></label>
+            <label>Posição horizontal (%)<input type="range" min="0" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.x??72} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,x:Number(e.target.value)}}:it))}/></label>
+            <label>Posição vertical (%)<input type="range" min="0" max="100" value={imageOverlayDrafts[imageOverlayIndex].style?.y??72} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,y:Number(e.target.value)}}:it))}/></label>
+            <label>Opacidade (%)<input type="range" min="0" max="100" value={Math.round((imageOverlayDrafts[imageOverlayIndex].style?.opacity??1)*100)} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,opacity:Number(e.target.value)/100}}:it))}/></label>
+            <label className="imageEffectSelect">Efeito<select value={imageOverlayDrafts[imageOverlayIndex].style?.effect||'none'} onChange={e=>setImageOverlayDrafts(v=>v.map((it,i)=>i===imageOverlayIndex?{...it,style:{...it.style,effect:e.target.value}}:it))}><option value="none">Nenhum</option><option value="fade">Aparecer / desaparecer</option><option value="zoom">Zoom suave</option><option value="grayscale">Preto e branco</option></select></label>
+          </div>
+          <div className="captionModalActions">
+            <button type="button" className="editSecondary" onClick={()=>{const clip=job?.clips?.[previewClipIndex];if(!clip)return;const next=imageOverlayDrafts.filter((_,i)=>i!==imageOverlayIndex);setImageOverlayDrafts(next);setImageOverlayTimelineByClip(v=>({...v,[clip.name]:next}));setSelectedImageOverlay(null);setImageOverlayModalOpen(false);setProjectEditsConfirmed(false);}}>− Remover imagem</button>
+            <button type="button" className="editPrimary" onClick={()=>{const clip=job?.clips?.[previewClipIndex];if(!clip)return;setImageOverlayTimelineByClip(v=>({...v,[clip.name]:imageOverlayDrafts}));setProjectEditsConfirmed(false);setImageOverlayModalOpen(false);setCaptionStatus('Ajustes da imagem atualizados. Clique em Salvar edições para gravar.');}}>Aplicar ajustes</button>
+            <button type="button" className="editSecondary" onClick={()=>setImageOverlayModalOpen(false)}>Fechar</button>
+          </div>
         </section>
       </div>}
       {captionModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setCaptionModalOpen(false); }}>
