@@ -1365,18 +1365,35 @@ def get_output_file(filename: str) -> Path:
 async def upload_timeline_image(filename: str, file: UploadFile = File(...)):
     output = get_output_file(filename)
     metadata_path = output.with_suffix(".captions.json")
+    if not metadata_path.is_file():
+        raise HTTPException(404, "Os dados deste corte não foram encontrados. Reabra o projeto e tente novamente.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
-    if file.content_type not in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
-        raise HTTPException(400, "Envie uma imagem PNG, JPG, WEBP ou GIF.")
+    original_name = Path(file.filename or "imagem").name
+    extension = Path(original_name).suffix.lower().lstrip(".")
+    allowed = {"png": "png", "jpg": "jpg", "jpeg": "jpg", "webp": "webp", "gif": "gif"}
+    if extension not in allowed:
+        mime_extensions = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif"}
+        extension = mime_extensions.get(file.content_type or "", "")
+    if extension not in {"png", "jpg", "jpeg", "webp", "gif"}:
+        raise HTTPException(400, "Formato não suportado. Escolha PNG, JPG, WEBP ou GIF.")
     raw = await file.read(12 * 1024 * 1024 + 1)
     if not raw or len(raw) > 12 * 1024 * 1024:
-        raise HTTPException(400, "A imagem deve ter até 12 MB.")
-    extension = {"image/png":"png", "image/jpeg":"jpg", "image/webp":"webp", "image/gif":"gif"}[file.content_type]
-    file_name = uuid.uuid4().hex + "." + extension
+        raise HTTPException(400, "A imagem deve ter conteúdo e até 12 MB.")
+    # Confere assinatura do arquivo para evitar gravar conteúdo que não seja imagem.
+    signatures = {
+        "png": raw.startswith(b"\\x89PNG\\r\\n\\x1a\\n"),
+        "jpg": raw.startswith(b"\\xff\\xd8\\xff"),
+        "jpeg": raw.startswith(b"\\xff\\xd8\\xff"),
+        "webp": len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP",
+        "gif": raw.startswith((b"GIF87a", b"GIF89a")),
+    }
+    if not signatures.get(extension, False):
+        raise HTTPException(400, "O arquivo selecionado não parece ser uma imagem válida.")
+    file_name = uuid.uuid4().hex + "." + allowed.get(extension, extension)
     folder = IMAGE_ASSETS / str(data.get("job_id", ""))
     folder.mkdir(parents=True, exist_ok=True)
     (folder / file_name).write_bytes(raw)
-    return {"file": file_name, "url": f"/outputs/{filename}/images/{file_name}", "name": file.filename or file_name}
+    return {"file": file_name, "url": f"/outputs/{filename}/images/{file_name}", "name": original_name, "size": len(raw)}
 
 
 @app.get("/outputs/{filename}/images/{image_name}")
