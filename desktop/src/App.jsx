@@ -938,8 +938,11 @@ export default function App() {
     setCaptionBusy(true); setCaptionStatus('Enviando imagem para a faixa de sobreposição...');
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/images', { method: 'POST', body: form });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || 'Não foi possível enviar a imagem.');
+      const responseText = await response.text();
+      let result = {};
+      try { result = responseText ? JSON.parse(responseText) : {}; } catch { result = { detail: responseText.slice(0, 300) }; }
+      if (!response.ok) throw new Error('Falha no envio (HTTP ' + response.status + '): ' + (result.detail || 'O backend não aceitou a imagem.'));
+      if (!result.file) throw new Error('O backend recebeu a solicitação, mas não retornou o arquivo da imagem.');
       const start = Math.max(0, Math.min(Math.max(0, Number(clip.duration || 0) - 0.5), Number(playheadTime || 0)));
       const next = { file: result.file, name: result.name || selectedFile.name, start, end: Math.min(Number(clip.duration || 0), start + 3), style: { width: 22, x: 72, y: 72, opacity: 1, effect: 'none' } };
       const updated = [...(imageOverlayTimelineByClip[clip.name] || imageOverlayDrafts), next];
@@ -948,7 +951,7 @@ export default function App() {
       setSelectedImageOverlay({ clipIndex: previewClipIndex, clipName: clip.name, index: updated.length - 1 });
       setImageOverlayModalOpen(true); setProjectEditsConfirmed(false);
       setCaptionStatus('Imagem adicionada. Ajuste tamanho, posição e duração; depois salve as edições.');
-    } catch (err) { setCaptionStatus(err.message || 'Falha ao adicionar imagem.'); }
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao adicionar imagem.'); window.alert(err.message || 'Falha ao adicionar imagem à timeline.'); }
     finally { setCaptionBusy(false); }
   };
   const handleImagePointerDown = (event, segment, overlay, index) => {
