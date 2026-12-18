@@ -1194,8 +1194,8 @@ def render_final_project(job_id: str, settings: dict):
              "text": str(item.get("text", "")), "style": item.get("style", {})}
             for item in metadata.get("text_overlays", []) if str(item.get("text", "")).strip()
         ]
-        image_overlays = [{**item, "path": str((IMAGE_ASSETS / str(metadata.get("job_id", "")) / str(item.get("file", ""))).resolve())}
-                          for item in metadata.get("image_overlays", [])]
+        image_overlays = [{**item, "start": max(0.0, float(item.get("start", 0)) - trim_start), "end": max(0.0, float(item.get("end", 0)) - trim_start), "path": str((IMAGE_ASSETS / str(metadata.get("job_id", "")) / str(item.get("file", ""))).resolve())}
+                          for item in metadata.get("image_overlays", []) if float(item.get("end", 0)) > trim_start and float(item.get("start", 0)) < (float(original_clip["end"]) - float(original_clip["start"]) - trim_end)]
         music = Path(metadata["music"]) if metadata.get("music") and Path(metadata["music"]).is_file() else None
         final_clip_path = work / f"final_composite_{clip_index:02d}.mp4"
         previous_transition = "cut"
