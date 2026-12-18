@@ -1266,7 +1266,9 @@ def render_final_project(job_id: str, settings: dict):
                 if clip_settings.get("fade_target") == "music":
                     fade_in_duration = max(0.0, min(10.0, float(clip_settings.get("fade_in", 0) or 0)))
                     fade_out_duration = max(0.0, min(10.0, float(clip_settings.get("fade_out", 0) or 0)))
-                    track_clip_start = audio_offset + timeline_cursor
+                    # Os fades são calculados no tempo da faixa antes do adelay.
+                    # Assim, o silêncio inicial causado pelo posicionamento não consome o fade.
+                    track_clip_start = timeline_cursor
                     if fade_in_duration > 0:
                         music_fades.append(f"afade=t=in:st={track_clip_start:.3f}:d={min(fade_in_duration, clip_length):.3f}")
                     if fade_out_duration > 0:
@@ -1277,8 +1279,8 @@ def render_final_project(job_id: str, settings: dict):
             mix_filter = (
                 f"[0:a]aresample=async=1:first_pts=0,volume=1.0[original];"
                 f"[1:a]aresample=async=1:first_pts=0,atrim=start=0:duration={audio_duration:.3f},"
-                f"asetpts=PTS-STARTPTS,volume={audio_volume:.3f},"
-                f"adelay={delay_ms}|{delay_ms}{music_fade_chain}[music];"
+                f"asetpts=PTS-STARTPTS,volume={audio_volume:.3f}{music_fade_chain},"
+                f"adelay={delay_ms}|{delay_ms}[music];"
                 "[original][music]amix=inputs=2:duration=first:dropout_transition=2,"
                 "alimiter=limit=0.95[mix]"
             )
