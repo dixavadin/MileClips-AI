@@ -39,6 +39,12 @@ export default function App() {
   const [textOverlayModalOpen, setTextOverlayModalOpen] = useState(false);
   const [textOverlayIndex, setTextOverlayIndex] = useState(0);
   const [textOverlayTimelineByClip, setTextOverlayTimelineByClip] = useState({});
+  const [imageOverlayDrafts, setImageOverlayDrafts] = useState([]);
+  const [imageOverlayTimelineByClip, setImageOverlayTimelineByClip] = useState({});
+  const [selectedImageOverlay, setSelectedImageOverlay] = useState(null);
+  const [imageOverlayModalOpen, setImageOverlayModalOpen] = useState(false);
+  const [imageOverlayIndex, setImageOverlayIndex] = useState(0);
+  const imageDragRef = useRef(null);
   const [captionBusy, setCaptionBusy] = useState(false);
   const [captionStatus, setCaptionStatus] = useState('');
   const [captionModalOpen, setCaptionModalOpen] = useState(false);
@@ -323,7 +329,7 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setTextOverlayDrafts(data.text_overlays || []); setTextOverlayTimelineByClip(current=>({...current,[clip.name]:data.text_overlays||[]})); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setFadeTarget(data.edit_settings?.fade_target === 'music' ? 'music' : 'original'); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setClipEffect(data.edit_settings?.effect || 'none'); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setTextOverlayDrafts(data.text_overlays || []); setTextOverlayTimelineByClip(current=>({...current,[clip.name]:data.text_overlays||[]})); setImageOverlayDrafts(data.image_overlays || []); setImageOverlayTimelineByClip(current=>({...current,[clip.name]:data.image_overlays||[]})); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setFadeTarget(data.edit_settings?.fade_target === 'music' ? 'music' : 'original'); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setClipEffect(data.edit_settings?.effect || 'none'); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
@@ -865,7 +871,7 @@ export default function App() {
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
         method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, text_overlays: textOverlayDrafts, edit_settings: defaults })
+        body: JSON.stringify({ subtitles: captionDrafts, text_overlays: textOverlayDrafts, image_overlays: imageOverlayDrafts, edit_settings: defaults })
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível limpar os ajustes.');
@@ -892,6 +898,7 @@ export default function App() {
       setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: fadeTarget, trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } } }));
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
+      setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: imageOverlayDrafts }));
       setPreviewUrl('');
       setPreviewVersion((version) => version + 1);
       // A confirmação do projeto passa a fazer parte do fluxo de Salvar.
@@ -921,6 +928,54 @@ export default function App() {
       setCaptionStatus(result.message || 'Texto livre salvo.');
     } catch (err) { setCaptionStatus(err.message || 'Falha ao salvar o texto livre.'); }
     finally { setCaptionBusy(false); }
+  };
+
+
+  const addTimelineImage = async (selectedFile) => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name || !selectedFile) return;
+    const form = new FormData(); form.append('file', selectedFile);
+    setCaptionBusy(true); setCaptionStatus('Enviando imagem para a faixa de sobreposição...');
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/images', { method: 'POST', body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível enviar a imagem.');
+      const start = Math.max(0, Math.min(Math.max(0, Number(clip.duration || 0) - 0.5), Number(playheadTime || 0)));
+      const next = { file: result.file, name: result.name || selectedFile.name, start, end: Math.min(Number(clip.duration || 0), start + 3), style: { width: 22, x: 72, y: 72, opacity: 1, effect: 'none' } };
+      const updated = [...(imageOverlayTimelineByClip[clip.name] || imageOverlayDrafts), next];
+      setImageOverlayDrafts(updated); setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: updated }));
+      setImageOverlayIndex(updated.length - 1);
+      setSelectedImageOverlay({ clipIndex: previewClipIndex, clipName: clip.name, index: updated.length - 1 });
+      setImageOverlayModalOpen(true); setProjectEditsConfirmed(false);
+      setCaptionStatus('Imagem adicionada. Ajuste tamanho, posição e duração; depois salve as edições.');
+    } catch (err) { setCaptionStatus(err.message || 'Falha ao adicionar imagem.'); }
+    finally { setCaptionBusy(false); }
+  };
+  const handleImagePointerDown = (event, segment, overlay, index) => {
+    if (timelineTrackLocked) return;
+    event.stopPropagation();
+    imageDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, startX: event.clientX,
+      start: Number(overlay.start || 0), end: Number(overlay.end || 0),
+      laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width, duration: segment.duration };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const handleImagePointerUp = (event, segment, overlay, index) => {
+    const drag = imageDragRef.current;
+    if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
+    imageDragRef.current = null;
+    const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
+    if (Math.abs(delta) < 0.25) {
+      setSelectedImageOverlay({ clipIndex: segment.index, clipName: segment.clip.name, index });
+      setPreviewClipIndex(segment.index); return;
+    }
+    const length = drag.end - drag.start;
+    const start = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
+    const base = imageOverlayTimelineByClip[segment.clip.name] || [];
+    const updated = base.map((item, i) => i === index ? { ...item, start: Number(start.toFixed(3)), end: Number((start + length).toFixed(3)) } : item);
+    setImageOverlayTimelineByClip(current => ({ ...current, [segment.clip.name]: updated }));
+    if (job?.clips?.[previewClipIndex]?.name === segment.clip.name) setImageOverlayDrafts(updated);
+    setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
+    setCaptionStatus('Duração/posição temporal da imagem alterada. Salve as edições para confirmar.');
   };
 
   const addFreeText = () => {
