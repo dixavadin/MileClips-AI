@@ -1383,7 +1383,7 @@ async def upload_timeline_image(filename: str, file: UploadFile = File(...)):
 def get_timeline_image(filename: str, image_name: str):
     output = get_output_file(filename)
     metadata_path = output.with_suffix(".captions.json")
-    if not metadata_path.is_file() or not re.fullmatch(r"[a-f0-9]{32}\\.(png|jpg|jpeg|webp|gif)", image_name):
+    if not metadata_path.is_file() or not re.fullmatch(r"[a-f0-9]{32}\.(png|jpg|jpeg|webp|gif)", image_name):
         raise HTTPException(404, "Imagem não encontrada.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
     path = (IMAGE_ASSETS / str(data.get("job_id", "")) / image_name).resolve()
@@ -1462,7 +1462,7 @@ def update_output_captions(filename: str, payload: dict):
         clip_duration = float(data["clip"]["end"]) - float(data["clip"]["start"])
         for item in overlays:
             file_name = str(item.get("file", ""))
-            if not re.fullmatch(r"[a-f0-9]{32}\\.(png|jpg|jpeg|webp|gif)", file_name):
+            if not re.fullmatch(r"[a-f0-9]{32}\.(png|jpg|jpeg|webp|gif)", file_name):
                 raise HTTPException(400, "Arquivo de imagem inválido.")
             if not (IMAGE_ASSETS / str(data.get("job_id", "")) / file_name).is_file():
                 raise HTTPException(404, "Imagem da sobreposição não encontrada.")
