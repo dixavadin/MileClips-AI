@@ -1440,7 +1440,9 @@ def get_output_captions(filename: str):
     if not metadata_path.is_file():
         raise HTTPException(404, "Dados de legenda não disponíveis para este corte.")
     data = json.loads(metadata_path.read_text(encoding="utf-8"))
-    return {"subtitles": data.get("subtitles", []),
+    captions_enabled = bool(data.get("captions", True))
+    return {"captions": captions_enabled,
+            "subtitles": data.get("subtitles", []) if captions_enabled else [],
             "text_overlays": data.get("text_overlays", []),
             "image_overlays": data.get("image_overlays", []),
             "approved": bool(data.get("approved", False)),
