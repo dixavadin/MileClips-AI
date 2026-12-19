@@ -1151,7 +1151,7 @@ export default function App() {
     }
     const sources = [...additionalSources, ...(url.trim() ? [{ url: url.trim(), count: Number(count) }] : [])].map(item => ({url:item.url.trim(),count:Number(item.count)}));
     const requestedTotal = sources.reduce((sum, item) => sum + item.count, 0);
-    if (sources.length > 1) {
+    if (additionalSources.length > 0 || sources.length > 1) {
       if (file) { setError('Para combinar vários vídeos, informe URLs do YouTube. O envio de arquivo local continua disponível para projetos com um único vídeo.'); return; }
       if (sources.length > 5 || sources.some(item => !item.url || item.count < 1 || item.count > 5) || requestedTotal > 25) {
         setError('Use até 5 URLs, com 1 a 5 cortes por URL e no máximo 25 cortes no projeto.'); return;
@@ -1160,6 +1160,7 @@ export default function App() {
       setFinalStatus({ status: 'not_started' }); setPreviewClipIndex(0); setPreviewCandidateId(null);
       try {
         const combinedClips = [];
+        const batchJobIds = [];
         for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
           const sourceItem = sources[sourceIndex];
           setError('');
