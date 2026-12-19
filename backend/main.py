@@ -855,6 +855,44 @@ def get_job(job_id: str):
     return {key: value for key, value in JOBS[job_id].items() if not key.startswith("_")}
 
 
+@app.post("/jobs/merge")
+def merge_jobs(payload: dict):
+    job_ids = payload.get("job_ids")
+    if not isinstance(job_ids, list) or not 1 <= len(job_ids) <= 5 or len(set(job_ids)) != len(job_ids):
+        raise HTTPException(400, "Informe de 1 a 5 processamentos para reunir.")
+    jobs = [JOBS.get(str(job_id)) for job_id in job_ids]
+    if any(not item or item.get("status") != "completed" for item in jobs):
+        raise HTTPException(409, "Todos os vídeos precisam terminar de renderizar antes de reunir os cortes.")
+    primary_id = str(job_ids[0])
+    merged = []
+    index = 0
+    for source_index, child in enumerate(jobs):
+        for clip in child.get("clips", []):
+            index += 1
+            old_video = OUTPUT / clip["name"]
+            old_meta = old_video.with_suffix(".captions.json")
+            if not old_video.is_file() or not old_meta.is_file():
+                raise HTTPException(404, f"Arquivos do corte {clip['name']} não encontrados.")
+            new_name = f"{primary_id}_corte_{index:02d}.mp4"
+            new_video = OUTPUT / new_name
+            new_meta = new_video.with_suffix(".captions.json")
+            if old_video != new_video:
+                old_video.replace(new_video)
+                old_meta.replace(new_meta)
+            metadata = json.loads(new_meta.read_text(encoding="utf-8"))
+            metadata["job_id"] = primary_id
+            metadata["source_index"] = source_index
+            metadata["source_label"] = f"URL {source_index + 1}"
+            new_meta.write_text(json.dumps(metadata, ensure_ascii=False), encoding="utf-8")
+            merged.append({**clip, "name": new_name, "url": f"/outputs/{new_name}",
+                           "download_url": f"/outputs/{new_name}/download",
+                           "source_index": source_index, "source_label": f"URL {source_index + 1}"})
+    primary = JOBS[primary_id]
+    primary.update(status="completed", progress=100, message=f"{len(merged)} cortes reunidos em um único projeto.",
+                   clips=merged, requested_clips=len(merged), source_count=len(jobs))
+    return {key: value for key, value in primary.items() if not key.startswith("_")}
+
+
 @app.post("/jobs/{job_id}/finalize")
 def finalize_job(job_id: str, payload: dict, background_tasks: BackgroundTasks):
     if job_id not in JOBS:
