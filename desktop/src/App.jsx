@@ -328,7 +328,7 @@ export default function App() {
     setCaptionStatus('Carregando legendas...');
     fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions')
       .then(async (response) => { if (!response.ok) throw new Error(await response.text()); return response.json(); })
-      .then((data) => { if (active) { setCaptionDrafts(data.subtitles || []); setTextOverlayDrafts(data.text_overlays || []); setTextOverlayTimelineByClip(current=>({...current,[clip.name]:data.text_overlays||[]})); setImageOverlayDrafts(data.image_overlays || []); setImageOverlayTimelineByClip(current=>({...current,[clip.name]:data.image_overlays||[]})); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setClipEffect(data.edit_settings?.effect || 'none'); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
+      .then((data) => { if (active) { setCaptionDrafts(data.captions === false ? [] : (data.subtitles || [])); setTextOverlayDrafts(data.text_overlays || []); setTextOverlayTimelineByClip(current=>({...current,[clip.name]:data.text_overlays||[]})); setImageOverlayDrafts(data.image_overlays || []); setImageOverlayTimelineByClip(current=>({...current,[clip.name]:data.image_overlays||[]})); setClipStates((current) => ({ ...current, [clip.name]: { approved: !!data.approved, deleted: !!data.deleted, edit_settings: data.edit_settings || {} } })); setFadeIn(Number(data.edit_settings?.fade_in || 0)); setFadeOut(Number(data.edit_settings?.fade_out || 0)); setColorSettings({ brightness: Number(data.edit_settings?.brightness ?? 0), contrast: Number(data.edit_settings?.contrast ?? 1), saturation: Number(data.edit_settings?.saturation ?? 1) }); setAudioSettings({ original_volume: Number(data.edit_settings?.original_volume ?? 1), music_volume: Number(data.edit_settings?.music_volume ?? 0.12) }); setClipEffect(data.edit_settings?.effect || 'none'); setTrimStart(Number(data.edit_settings?.trim_start || 0)); setTrimEnd(Number(data.edit_settings?.trim_end || 0)); setTimelineAudioEnabled(data.edit_settings?.mute_original_audio !== true); setTransitionByClip(current => ({ ...current, [clip.name]: data.edit_settings?.transition_after || 'cut' })); setCaptionStatus('Edite os textos e salve para atualizar o vídeo.'); } })
       .catch((err) => { if (active) { setCaptionDrafts([]); setCaptionStatus('Não foi possível carregar as legendas: ' + err.message); } });
     return () => { active = false; };
   }, [job?.status, job?.clips, previewClipIndex]);
@@ -912,8 +912,7 @@ export default function App() {
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: imageOverlayDrafts }));
-      setPreviewUrl('');
-      setPreviewVersion((version) => version + 1);
+      // Mantém a prévia atual; salvar transição/ajustes não deve descarregar o vídeo.
       // A confirmação do projeto passa a fazer parte do fluxo de Salvar.
       await confirmProjectEdits();
     } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
@@ -1442,11 +1441,11 @@ export default function App() {
             </div>
 
             <div className="generateGroup">
-              <button className="generate" disabled={busy || ['processing', 'rendering'].includes(job?.status) || !engineReady} onClick={()=>generationMode==='manual'?setManualModalOpen(true):start()}>
+              <div className="generate generateDisplay" aria-label={busy || job?.status === 'processing' ? 'Processando vídeo' : 'Gerar Cortes'}>
                 {busy || job?.status === 'processing' ? <Loader2 className="spin" /> : <Zap size={19} />}
                 {busy || job?.status === 'processing' ? 'Processando vídeo...' : 'Gerar Cortes'}
                 <span>→</span>
-              </button>
+              </div>
               <div className="generationModeChoices">
                 <button type="button" className={generationMode==='manual'?'selected':''} disabled={busy} onClick={()=>{setGenerationMode('manual');setManualModalOpen(true);}}>Manual</button>
                 <button type="button" className={generationMode==='automatic'?'selected':''} disabled={busy} onClick={()=>{setGenerationMode('automatic');setManualModalOpen(false);start('automatic');}}>Automático</button>
