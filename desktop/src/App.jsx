@@ -1419,6 +1419,7 @@ export default function App() {
                   onChange={(event) => { setUrl(event.target.value); if (event.target.value) setFile(null); }}
                   placeholder="https://www.youtube.com/watch?v=..."
                 />
+                <select aria-label="Quantidade de cortes da URL 1" value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
                 <button className="paste" onClick={async () => {
                   try { setUrl(await navigator.clipboard.readText()); setFile(null); } catch {}
                 }}>Colar</button>
@@ -1429,10 +1430,6 @@ export default function App() {
                 <button type="button" className="paste" title="Remover URL" onClick={()=>setAdditionalSources(items=>items.filter((_,i)=>i!==index))}><Minus size={14}/></button>
               </div>)}
               {additionalSources.length<4 && <button type="button" className="paste addSourceButton" style={{marginTop:10}} onClick={()=>setAdditionalSources(items=>[...items,{url:'',count:1}])}><Plus size={15}/> Adicionar URL ({additionalSources.length+1}/4)</button>}
-              <div className="sourceCountRow" style={{marginTop:10}}>
-                <label className="fieldLabel">QUANTIDADE DE CORTES DA URL 1</label>
-                <select value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
-              </div>
               <small className="manualCutsTotal">Total solicitado: {totalRequestedClips}/25 cortes</small>
               <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.035)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
