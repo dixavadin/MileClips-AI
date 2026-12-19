@@ -602,3 +602,10 @@
 .sourceCountRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .sourceCountRow select,.additionalUrlInput select{background:#171827;color:#f4f4f5;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 10px}
 .addSourceButton{display:inline-flex;align-items:center;gap:6px}
+
+.committedSourceRow{display:flex;align-items:center;gap:10px;margin:8px 0;padding:10px 12px;border:1px solid rgba(167,139,250,.22);border-radius:9px;background:rgba(255,255,255,.025)}
+.committedSourceInfo{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;min-width:0;flex:1}
+.committedSourceInfo b{font-size:11px;color:#c4b5fd;white-space:nowrap}
+.committedSourceInfo span{font-size:11px;color:#d4d4d8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.committedSourceInfo small{font-size:11px;color:#a1a1aa;white-space:nowrap}
+.addSourceButton:disabled{opacity:.45;cursor:not-allowed}
