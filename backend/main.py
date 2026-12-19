@@ -1263,17 +1263,17 @@ def render_final_project(job_id: str, settings: dict):
                                   - float(metadata.get("clip", {}).get("start", 0) or 0)
                                   - float(clip_settings.get("trim_start", 0) or 0)
                                   - float(clip_settings.get("trim_end", 0) or 0))
-                if True:  # Fade sempre aplicado somente à faixa de áudio adicionada.
-                    fade_in_duration = max(0.0, min(10.0, float(clip_settings.get("fade_in", 0) or 0)))
-                    fade_out_duration = max(0.0, min(10.0, float(clip_settings.get("fade_out", 0) or 0)))
-                    # Os fades são calculados no tempo da faixa antes do adelay.
-                    # Assim, o silêncio inicial causado pelo posicionamento não consome o fade.
-                    track_clip_start = timeline_cursor
-                    if fade_in_duration > 0:
-                        music_fades.append(f"afade=t=in:st={track_clip_start:.3f}:d={min(fade_in_duration, clip_length):.3f}")
-                    if fade_out_duration > 0:
-                        duration = min(fade_out_duration, clip_length)
-                        music_fades.append(f"afade=t=out:st={max(track_clip_start, track_clip_start + clip_length - duration):.3f}:d={duration:.3f}")
+                # Fade aplicado exclusivamente à faixa de áudio adicionada.
+                fade_in_duration = max(0.0, min(10.0, float(clip_settings.get("fade_in", 0) or 0)))
+                fade_out_duration = max(0.0, min(10.0, float(clip_settings.get("fade_out", 0) or 0)))
+                # Os fades são calculados no tempo da faixa antes do adelay.
+                # Assim, o silêncio inicial causado pelo posicionamento não consome o fade.
+                track_clip_start = timeline_cursor
+                if fade_in_duration > 0:
+                    music_fades.append(f"afade=t=in:st={track_clip_start:.3f}:d={min(fade_in_duration, clip_length):.3f}")
+                if fade_out_duration > 0:
+                    duration = min(fade_out_duration, clip_length)
+                    music_fades.append(f"afade=t=out:st={max(track_clip_start, track_clip_start + clip_length - duration):.3f}:d={duration:.3f}")
                 timeline_cursor += clip_length
             music_fade_chain = ("," + ",".join(music_fades)) if music_fades else ""
             mix_filter = (
