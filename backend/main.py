@@ -543,6 +543,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
         )
     else:
         audio_graph = ""
+    if audio_graph:
         filters.append(audio_graph)
     command += ["-t", str(clip_duration), "-filter_complex", ";".join(filters), "-map", f"[{video_map}]"]
     if audio_graph:
