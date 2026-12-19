@@ -1630,7 +1630,23 @@ export default function App() {
                     </div>
 
                     {showEffectsPicker && <div className="transitionPicker"><span>Efeitos do corte selecionado</span><select value={clipEffect} onChange={e=>{setClipEffect(e.target.value);setProjectEditsConfirmed(false);}}><option value="none">Sem efeito</option><option value="grayscale">Preto e branco</option><option value="sepia">Vintage / sépia</option><option value="fade">Fade suave</option><option value="zoom">Zoom dinâmico</option><option value="slide">Slide lateral</option></select><button type="button" className="editSecondary" onClick={saveClipEdits}>Aplicar efeito</button></div>}
-                    {showTransitionPicker && <div className="transitionPicker"><span>Após {job.clips[previewClipIndex]?.name || 'corte selecionado'}</span><select value={transitionByClip[job.clips[previewClipIndex]?.name] || 'cut'} onChange={e=>{const clipName=job.clips[previewClipIndex]?.name;setTransitionByClip(current=>({...current,[clipName]:e.target.value}));setProjectEditsConfirmed(false);}}>{transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}{!transitionOptions.length && <option value="cut">Corte seco</option>}</select><button type="button" className="editSecondary" onClick={saveClipEdits} disabled={captionBusy}>Salvar transição</button></div>}
+                    {showTransitionPicker && <div className="transitionPicker"><span>Após {job.clips[previewClipIndex]?.name || 'corte selecionado'}</span><select value={transitionByClip[job.clips[previewClipIndex]?.name] || 'cut'} onChange={async e=>{
+                       const clip=job.clips[previewClipIndex]; const value=e.target.value;
+                       if(!clip?.name)return;
+                       setTransitionByClip(current=>({...current,[clip.name]:value}));
+                       setProjectEditsConfirmed(false);
+                       setCaptionStatus('Aplicando transição na timeline...');
+                       try {
+                         const response=await fetch(API+'/outputs/'+encodeURIComponent(clip.name)+'/captions',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({edit_settings:{...(clipStates[clip.name]?.edit_settings||{}),transition_after:value}})});
+                         const result=await response.json();
+                         if(!response.ok)throw new Error(result.detail||'Não foi possível aplicar a transição.');
+                         setClipStates(current=>({...current,[clip.name]:{...(current[clip.name]||{}),approved:false,edit_settings:{...(current[clip.name]?.edit_settings||{}),transition_after:value}}}));
+                         setCaptionStatus('Transição aplicada na timeline.');
+                       } catch(err) {
+                         setTransitionByClip(current=>({...current,[clip.name]:current[clip.name]||'cut'}));
+                         setCaptionStatus(err.message||'Falha ao aplicar a transição.');
+                       }
+                     }}>{transitionOptions.map(item=><option key={item.id} value={item.id}>{item.label}</option>)}{!transitionOptions.length && <option value="cut">Corte seco</option>}</select></div>}
                     <div className="timelineTrackRow">
                       <div className="trackLabel"><b>LEGENDAS</b><div className="trackIcons"><button type="button" title="Adicionar legenda" onClick={addNewCaption}><Plus size={12}/></button><button type="button" title="Apagar legenda selecionada" disabled={!selectedCaption} onClick={deleteSelectedCaption}><Minus size={12}/></button><button type="button" title="Editar legenda selecionada" disabled={!selectedCaption} onClick={openSelectedCaptionEditor}><Pencil size={12}/></button></div></div>
                       <div className="trackLane captionLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
