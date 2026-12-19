@@ -11,6 +11,8 @@ const API = 'http://127.0.0.1:8765';
 export default function App() {
   const [url, setUrl] = useState('');
   const [file, setFile] = useState(null);
+  const [additionalSources, setAdditionalSources] = useState([]);
+  const [manualRangesBySource, setManualRangesBySource] = useState({});
   const [youtubeCookiesStatus, setYoutubeCookiesStatus] = useState('Verificando autenticação opcional...');
   const [youtubeCookiesBusy, setYoutubeCookiesBusy] = useState(false);
   const [youtubeBrowser, setYoutubeBrowser] = useState('edge');
@@ -1103,6 +1105,7 @@ export default function App() {
     setActivePage('new');
     setJob(null);
     setUrl('');
+    setAdditionalSources([]); setManualRangesBySource({});
     setFile(null);
     setBusy(false);
     setError('');
@@ -1141,7 +1144,69 @@ export default function App() {
     autoSelectionJob.current = null;
   };
 
-  const start = async () => {
+  const start = async (modeOverride = generationMode) => {
+    const sources = [{ url: url.trim(), count: Number(count) }, ...additionalSources.map(item => ({ url: item.url.trim(), count: Number(item.count) }))].filter(item => item.url);
+    const requestedTotal = sources.reduce((sum, item) => sum + item.count, 0);
+    if (sources.length > 1) {
+      if (file) { setError('Para combinar vários vídeos, informe URLs do YouTube. O envio de arquivo local continua disponível para projetos com um único vídeo.'); return; }
+      if (sources.length > 5 || sources.some(item => !item.url || item.count < 1 || item.count > 5) || requestedTotal > 25) {
+        setError('Use até 5 URLs, com 1 a 5 cortes por URL e no máximo 25 cortes no projeto.'); return;
+      }
+      setError(''); setBusy(true); setJob(null); setProjectEditsConfirmed(false); setClipStates({});
+      setFinalStatus({ status: 'not_started' }); setPreviewClipIndex(0); setPreviewCandidateId(null);
+      try {
+        const combinedClips = [];
+        for (let sourceIndex = 0; sourceIndex < sources.length; sourceIndex++) {
+          const sourceItem = sources[sourceIndex];
+          setError('');
+          const created = await fetch(API + '/jobs', { method:'POST', headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({source:sourceItem.url,file_name:null,clips:sourceItem.count,captions,face_tracking:blurBackground,music:false,language}) });
+          if (!created.ok) throw new Error(await created.text());
+          const child = await created.json();
+          let state = child;
+          while (!['review_required','error'].includes(state.status)) {
+            await new Promise(resolve => setTimeout(resolve, 1200));
+            const poll = await fetch(API + '/jobs/' + child.id);
+            if (!poll.ok) throw new Error(await poll.text());
+            state = await poll.json();
+            setJob({id:'batch-'+child.id,status:'processing',progress:Math.round((sourceIndex/sources.length)*100),message:'Analisando URL '+(sourceIndex+1)+' de '+sources.length+': '+(state.message||'') ,clips:[]});
+          }
+          if (state.status === 'error') throw new Error('URL '+(sourceIndex+1)+': '+(state.error||state.message||'Falha na análise.'));
+          const transcriptResponse = await fetch(API + '/jobs/' + child.id + '/transcript');
+          if (!transcriptResponse.ok) throw new Error(await transcriptResponse.text());
+          const transcriptData = await transcriptResponse.json();
+          let clips = [];
+          if (modeOverride === 'manual') {
+            const ranges = manualRangesBySource[sourceIndex] || (sourceIndex===0 ? manualCutRanges : []);
+            const toSeconds = value => { const parts=String(value||'').trim().split(':').map(Number); return parts.length===2 && parts.every(part=>Number.isFinite(part)&&part>=0) ? parts[0]*60+parts[1] : NaN; };
+            clips = ranges.slice(0,sourceItem.count).map(range=>({start:toSeconds(range.start),end:toSeconds(range.end)}));
+            if (clips.length!==sourceItem.count || clips.some(item=>!Number.isFinite(item.start)||!Number.isFinite(item.end)||item.end-item.start<5)) throw new Error('Preencha todos os intervalos da URL '+(sourceIndex+1)+' (mínimo de 5 segundos).');
+            for(let i=0;i<clips.length;i++) for(let j=i+1;j<clips.length;j++) if(clips[i].start<clips[j].end&&clips[j].start<clips[i].end) throw new Error('Os intervalos da URL '+(sourceIndex+1)+' não podem se sobrepor.');
+          } else {
+            if (!window.mileclips?.chatgpt?.analyzeTranscript) throw new Error('A análise automática do ChatGPT não está disponível.');
+            const analysis = await window.mileclips.chatgpt.analyzeTranscript({transcript:transcriptData.transcript||[],requestedCount:sourceItem.count,consent:true});
+            clips = analysis.clips || [];
+            if (clips.length !== sourceItem.count) throw new Error('URL '+(sourceIndex+1)+': foram encontrados '+clips.length+' assuntos completos, mas você solicitou '+sourceItem.count+'.');
+          }
+          const finalized = await fetch(API + '/jobs/' + child.id + '/finalize', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clips})});
+          if (!finalized.ok) throw new Error(await finalized.text());
+          let finished = null;
+          while (!finished || !['completed','error'].includes(finished.status)) {
+            await new Promise(resolve => setTimeout(resolve, 1200));
+            const poll = await fetch(API + '/jobs/' + child.id);
+            if (!poll.ok) throw new Error(await poll.text());
+            finished = await poll.json();
+            setJob({id:'batch-'+child.id,status:'processing',progress:Math.round(((sourceIndex + (finished.progress||45)/100)/sources.length)*100),message:'Gerando URL '+(sourceIndex+1)+' de '+sources.length+': '+(finished.message||''),clips:[]});
+          }
+          if (finished.status === 'error') throw new Error('URL '+(sourceIndex+1)+': '+(finished.error||finished.message||'Falha ao renderizar.'));
+          combinedClips.push(...(finished.clips||[]).map((clip,index)=>({...clip,source_index:sourceIndex,source_label:'URL '+(sourceIndex+1),source_url:sourceItem.url,source_title:state.source_name||''})));
+        }
+        setJob({id:'batch-'+Date.now(),status:'completed',progress:100,message:'Todos os vídeos foram processados. '+combinedClips.length+' cortes prontos.',clips:combinedClips});
+        setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]); setShareConsent(false); setGptMessage('');
+      } catch (err) { setError(err.message||'Falha ao processar as URLs.'); setJob(null); }
+      finally { setBusy(false); }
+      return;
+    }
     setError('');
     setBusy(true);
     setJob(null);
@@ -1283,6 +1348,7 @@ export default function App() {
     reader.readAsDataURL(selectedFile);
   };
 
+  const totalRequestedClips = Number(count) + additionalSources.reduce((sum,item)=>sum+Number(item.count||0),0);
   const engineReady = health?.status === 'ok' && health?.ffmpeg && health?.ffprobe;
 
   return (
@@ -1353,6 +1419,16 @@ export default function App() {
                   try { setUrl(await navigator.clipboard.readText()); setFile(null); } catch {}
                 }}>Colar</button>
               </div>
+              {additionalSources.map((source,index)=><div className="urlInput additionalUrlInput" key={index} style={{marginTop:10}}>
+                <LinkIcon size={18}/><input value={source.url} onChange={event=>setAdditionalSources(items=>items.map((item,i)=>i===index?{...item,url:event.target.value}:item))} placeholder={'URL do YouTube '+(index+2)}/>
+                <select aria-label={'Quantidade de cortes da URL '+(index+2)} value={source.count} onChange={event=>setAdditionalSources(items=>items.map((item,i)=>i===index?{...item,count:Number(event.target.value)}:item))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
+                <button type="button" className="paste" title="Remover URL" onClick={()=>setAdditionalSources(items=>items.filter((_,i)=>i!==index))}><Minus size={14}/></button>
+              </div>)}
+              {additionalSources.length<4 && <button type="button" className="paste addSourceButton" style={{marginTop:10}} onClick={()=>setAdditionalSources(items=>[...items,{url:'',count:1}])}><Plus size={15}/> Adicionar URL ({additionalSources.length+1}/4)</button>}
+              <div className="sourceCountRow" style={{marginTop:10}}>
+                <label className="fieldLabel">QUANTIDADE DE CORTES DA URL 1</label>
+                <select value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
+              </div>
               <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.035)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                   <div>
@@ -1414,11 +1490,6 @@ export default function App() {
                 <div><h2>Configurar cortes</h2><p>Defina quantos assuntos completos a IA deve encontrar. A duração será decidida pela Inteligência IA.</p></div>
               </div>
               <div className="twoFields">
-                <label><span className="fieldLabel">QUANTIDADE DE CORTES</span>
-                  <select value={count} onChange={(event) => setCount(Number(event.target.value))}>
-                    {Array.from({length:10},(_,index)=>index+1).map((value) => <option key={value} value={value}>{value}</option>)}
-                  </select>
-                </label>
                 <label><span className="fieldLabel">IDIOMA</span>
                   <select value={language} onChange={(event) => setLanguage(event.target.value)}>
                     <option value="pt">Português</option><option value="en">Inglês</option>
@@ -1677,7 +1748,7 @@ export default function App() {
         <section className="captionModal manualCutsModal" role="dialog" aria-modal="true" aria-labelledby="manualCutsTitle">
           <div className="captionModalHead"><div><span className="fieldLabel">GERAÇÃO MANUAL</span><h2 id="manualCutsTitle">Definir tempos dos cortes</h2><p>Informe início e fim no formato minutos:segundos.</p></div><button type="button" className="modalClose" onClick={()=>setManualModalOpen(false)} aria-label="Fechar">×</button></div>
           <div className="manualCutsList">{Array.from({length:Number(count)},(_,index)=><div className="manualCutRow" key={index}><b>Corte {index+1}</b><label>De <input value={manualCutRanges[index]?.start||''} placeholder="0:05" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,start:event.target.value}:item))}/></label><span>à</span><label>Até <input value={manualCutRanges[index]?.end||''} placeholder="0:46" onChange={event=>setManualCutRanges(current=>current.map((item,i)=>i===index?{...item,end:event.target.value}:item))}/></label></div>)}</div>
-          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start();}}>Gerar cortes manuais</button></div>
+          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start('manual');}}>Gerar cortes manuais</button></div>
         </section>
       </div>}
       {textOverlayModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setTextOverlayModalOpen(false);}}>
