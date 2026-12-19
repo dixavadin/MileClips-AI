@@ -1149,7 +1149,7 @@ export default function App() {
       setError('Para gerar cortes automaticamente, conecte sua conta ChatGPT e confirme que há um modelo autorizado disponível.');
       return;
     }
-    const sources = [{ url: url.trim(), count: Number(count) }, ...additionalSources.map(item => ({ url: item.url.trim(), count: Number(item.count) }))].filter(item => item.url);
+    const sources = [...additionalSources, ...(url.trim() ? [{ url: url.trim(), count: Number(count) }] : [])].map(item => ({url:item.url.trim(),count:Number(item.count)}));
     const requestedTotal = sources.reduce((sum, item) => sum + item.count, 0);
     if (sources.length > 1) {
       if (file) { setError('Para combinar vários vídeos, informe URLs do YouTube. O envio de arquivo local continua disponível para projetos com um único vídeo.'); return; }
@@ -1232,17 +1232,17 @@ export default function App() {
         const upload = await fetch(API + '/upload', { method: 'POST', body: form });
         if (!upload.ok) throw new Error(await upload.text());
         fileName = (await upload.json()).file_name;
-      } else if (!url.trim()) {
-        throw new Error('Cole uma URL ou selecione um vídeo.');
+      } else if (!sources.length) {
+        throw new Error('Adicione uma URL ou selecione um vídeo.');
       }
 
       const response = await fetch(API + '/jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          source: fileName ? null : url.trim(),
+          source: fileName ? null : sources[0].url,
           file_name: fileName,
-          clips: Number(count),
+          clips: Number(sources[0]?.count || count),
           captions: captions,
           face_tracking: blurBackground,
           music: false,
@@ -1360,7 +1360,7 @@ export default function App() {
     reader.readAsDataURL(selectedFile);
   };
 
-  const totalRequestedClips = Number(count) + additionalSources.reduce((sum,item)=>sum+Number(item.count||0),0);
+  const totalRequestedClips = additionalSources.reduce((sum,item)=>sum+Number(item.count||0),0) + (url.trim()?Number(count):0);
   const engineReady = health?.status === 'ok' && health?.ffmpeg && health?.ffprobe;
 
   return (
@@ -1420,25 +1420,22 @@ export default function App() {
                 <div><h2>Adicionar vídeo</h2><p>Use uma URL autorizada ou um arquivo do computador.</p></div>
               </div>
               <label className="fieldLabel">URL DO YOUTUBE</label>
-              <div className="urlInput">
-                <LinkIcon size={18} />
-                <input
-                  value={url}
-                  onChange={(event) => { setUrl(event.target.value); if (event.target.value) setFile(null); }}
-                  placeholder="https://www.youtube.com/watch?v=..."
-                />
-                <select aria-label="Quantidade de cortes da URL 1" value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
-                <button className="paste" onClick={async () => {
-                  try { setUrl(await navigator.clipboard.readText()); setFile(null); } catch {}
-                }}>Colar</button>
-              </div>
-              {additionalSources.map((source,index)=><div className="urlInput additionalUrlInput" key={index} style={{marginTop:10}}>
-                <LinkIcon size={18}/><input value={source.url} onChange={event=>setAdditionalSources(items=>items.map((item,i)=>i===index?{...item,url:event.target.value}:item))} placeholder={'URL do YouTube '+(index+2)}/>
-                <select aria-label={'Quantidade de cortes da URL '+(index+2)} value={source.count} onChange={event=>setAdditionalSources(items=>items.map((item,i)=>i===index?{...item,count:Number(event.target.value)}:item))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
+              {additionalSources.map((source,index)=><div className="committedSourceRow" key={index}>
+                <div className="committedSourceInfo"><b>URL {index+1}</b><span title={source.url}>{source.url}</span><small>{source.count} cortes</small></div>
                 <button type="button" className="paste" title="Remover URL" onClick={()=>setAdditionalSources(items=>items.filter((_,i)=>i!==index))}><Minus size={14}/></button>
               </div>)}
-              {additionalSources.length<4 && <button type="button" className="paste addSourceButton" style={{marginTop:10}} onClick={()=>setAdditionalSources(items=>[...items,{url:'',count:1}])}><Plus size={15}/> Adicionar URL ({additionalSources.length+1}/4)</button>}
-              <small className="manualCutsTotal">Total solicitado: {totalRequestedClips}/25 cortes</small>
+              <div className="urlInput">
+                <LinkIcon size={18} />
+                <input value={url} onChange={event=>{setUrl(event.target.value);if(event.target.value)setFile(null);}} placeholder={additionalSources.length ? "Cole a próxima URL do YouTube..." : "https://www.youtube.com/watch?v=..."}/>
+                <select aria-label="Quantidade de cortes desta URL" value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
+                <button type="button" className="paste" onClick={async()=>{try{setUrl(await navigator.clipboard.readText());setFile(null);}catch{}}}>Colar</button>
+              </div>
+              {additionalSources.length<5 && <button type="button" className="paste addSourceButton" style={{marginTop:10}} disabled={!url.trim() || totalRequestedClips>25} onClick={()=>{
+                const next=[...additionalSources,{url:url.trim(),count:Number(count)}];
+                if(next.length>5 || next.reduce((sum,item)=>sum+Number(item.count),0)>25){setError('O projeto permite até 5 URLs e 25 cortes no total.');return;}
+                setAdditionalSources(next);setUrl('');setCount(1);setFile(null);setError('');
+              }}><Plus size={15}/> Adicionar URL ({additionalSources.length}/5)</button>}
+              <small className="manualCutsTotal">URLs adicionadas: {additionalSources.length}/5 · Total solicitado: {totalRequestedClips}/25 cortes</small>
               <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.035)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                   <div>
@@ -1757,12 +1754,12 @@ export default function App() {
       {manualModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setManualModalOpen(false);}}>
         <section className="captionModal manualCutsModal" role="dialog" aria-modal="true" aria-labelledby="manualCutsTitle">
           <div className="captionModalHead"><div><span className="fieldLabel">GERAÇÃO MANUAL</span><h2 id="manualCutsTitle">Definir tempos dos cortes</h2><p>Informe início e fim no formato minutos:segundos.</p></div><button type="button" className="modalClose" onClick={()=>setManualModalOpen(false)} aria-label="Fechar">×</button></div>
-          <div className="manualCutsList">{[{url,count:Number(count)},...additionalSources.map(item=>({...item,count:Number(item.count)}))].map((source,sourceIndex)=><div className="manualSourceGroup" key={sourceIndex}>
+          <div className="manualCutsList">{[...additionalSources,...(url.trim()?[{url,count:Number(count)}]:[])].map((source,sourceIndex)=><div className="manualSourceGroup" key={sourceIndex}>
             <h3>URL {sourceIndex+1} <small>{source.url||'Link não informado'}</small></h3>
             {Array.from({length:source.count},(_,index)=>{const range=(manualRangesBySource[sourceIndex]|| (sourceIndex===0?manualCutRanges:[]))[index]||{start:'',end:''};return <div className="manualCutRow" key={index}><b>Corte {index+1}</b><label>De <input value={range.start||''} placeholder="0:05" onChange={event=>setManualRangesBySource(current=>{const base=[...(current[sourceIndex]||(sourceIndex===0?manualCutRanges:[]))];base[index]={...(base[index]||{}),start:event.target.value};return {...current,[sourceIndex]:base};})}/></label><span>à</span><label>Até <input value={range.end||''} placeholder="0:46" onChange={event=>setManualRangesBySource(current=>{const base=[...(current[sourceIndex]||(sourceIndex===0?manualCutRanges:[]))];base[index]={...(base[index]||{}),end:event.target.value};return {...current,[sourceIndex]:base};})}/></label></div>;})}
           </div>)}</div>
           <p className="manualCutsTotal">Total do projeto: {totalRequestedClips}/25 cortes</p>
-          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim())} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start('manual');}}>Gerar cortes manuais</button></div>
+          <div className="captionModalActions"><button type="button" className="editSecondary" onClick={()=>setManualModalOpen(false)}>Cancelar</button><button type="button" className="editPrimary" disabled={busy||(!file&&!url.trim()&&!additionalSources.length)} onClick={()=>{setGenerationMode('manual');setManualModalOpen(false);start('manual');}}>Gerar cortes manuais</button></div>
         </section>
       </div>}
       {textOverlayModalOpen && <div className="captionModalBackdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)setTextOverlayModalOpen(false);}}>
