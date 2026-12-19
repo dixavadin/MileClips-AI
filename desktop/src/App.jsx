@@ -1433,6 +1433,7 @@ export default function App() {
                 <label className="fieldLabel">QUANTIDADE DE CORTES DA URL 1</label>
                 <select value={count} onChange={event=>setCount(Number(event.target.value))}>{[1,2,3,4,5].map(value=><option key={value} value={value}>{value} cortes</option>)}</select>
               </div>
+              <small className="manualCutsTotal">Total solicitado: {totalRequestedClips}/25 cortes</small>
               <div style={{ marginTop: 12, padding: 12, borderRadius: 10, background: 'rgba(255,255,255,0.035)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
                   <div>
