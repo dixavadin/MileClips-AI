@@ -461,7 +461,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     music_volume = max(0.0, min(1.0, float(edit_settings.get("music_volume", 0.12) or 0)))
     # Fade In/Out pertencem exclusivamente à faixa de áudio escolhida.
     # Nunca adicionamos filtros de fade ao grafo de vídeo.
-    fade_target = "music" if edit_settings.get("fade_target") == "music" else "original"
+    fade_target = "music"  # Fade é exclusivo da faixa de áudio adicionada.
     audio_fades = []
     if fade_in:
         amount = min(fade_in, clip_duration)
@@ -1263,7 +1263,7 @@ def render_final_project(job_id: str, settings: dict):
                                   - float(metadata.get("clip", {}).get("start", 0) or 0)
                                   - float(clip_settings.get("trim_start", 0) or 0)
                                   - float(clip_settings.get("trim_end", 0) or 0))
-                if clip_settings.get("fade_target") == "music":
+                if True:  # Fade sempre aplicado somente à faixa de áudio adicionada.
                     fade_in_duration = max(0.0, min(10.0, float(clip_settings.get("fade_in", 0) or 0)))
                     fade_out_duration = max(0.0, min(10.0, float(clip_settings.get("fade_out", 0) or 0)))
                     # Os fades são calculados no tempo da faixa antes do adelay.
