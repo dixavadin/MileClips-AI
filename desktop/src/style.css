@@ -594,3 +594,11 @@
 }
 
 .generateDisplay{cursor:default;user-select:none}
+
+.manualSourceGroup{padding:12px;border:1px solid rgba(167,139,250,.2);border-radius:10px;margin-bottom:12px}
+.manualSourceGroup h3{display:flex;flex-direction:column;gap:4px;margin:0 0 10px;font-size:13px;color:#c4b5fd}
+.manualSourceGroup h3 small{font-size:11px;font-weight:400;color:#a1a1aa;overflow-wrap:anywhere}
+.manualCutsTotal{font-size:12px;color:#c4b5fd;text-align:right;margin:8px 0 0}
+.sourceCountRow{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.sourceCountRow select,.additionalUrlInput select{background:#171827;color:#f4f4f5;border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:8px 10px}
+.addSourceButton{display:inline-flex;align-items:center;gap:6px}
