@@ -1163,13 +1163,14 @@ export default function App() {
             body:JSON.stringify({source:sourceItem.url,file_name:null,clips:sourceItem.count,captions,face_tracking:blurBackground,music:false,language}) });
           if (!created.ok) throw new Error(await created.text());
           const child = await created.json();
+          batchJobIds.push(child.id);
           let state = child;
           while (!['review_required','error'].includes(state.status)) {
             await new Promise(resolve => setTimeout(resolve, 1200));
             const poll = await fetch(API + '/jobs/' + child.id);
             if (!poll.ok) throw new Error(await poll.text());
             state = await poll.json();
-            setJob({id:'batch-'+child.id,status:'processing',progress:Math.round((sourceIndex/sources.length)*100),message:'Analisando URL '+(sourceIndex+1)+' de '+sources.length+': '+(state.message||'') ,clips:[]});
+            setJob({id:null,status:'processing',progress:Math.round((sourceIndex/sources.length)*100),message:'Analisando URL '+(sourceIndex+1)+' de '+sources.length+': '+(state.message||'') ,clips:[]});
           }
           if (state.status === 'error') throw new Error('URL '+(sourceIndex+1)+': '+(state.error||state.message||'Falha na análise.'));
           const transcriptResponse = await fetch(API + '/jobs/' + child.id + '/transcript');
@@ -1201,7 +1202,10 @@ export default function App() {
           if (finished.status === 'error') throw new Error('URL '+(sourceIndex+1)+': '+(finished.error||finished.message||'Falha ao renderizar.'));
           combinedClips.push(...(finished.clips||[]).map((clip,index)=>({...clip,source_index:sourceIndex,source_label:'URL '+(sourceIndex+1),source_url:sourceItem.url,source_title:state.source_name||''})));
         }
-        setJob({id:'batch-'+Date.now(),status:'completed',progress:100,message:'Todos os vídeos foram processados. '+combinedClips.length+' cortes prontos.',clips:combinedClips});
+        const mergeResponse = await fetch(API + '/jobs/merge', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({job_ids:batchJobIds})});
+        if (!mergeResponse.ok) throw new Error(await mergeResponse.text());
+        const mergedJob = await mergeResponse.json();
+        setJob(mergedJob);
         setSelectionInitializedJob(null); setSelectedCandidates([]); setGptEvaluations([]); setShareConsent(false); setGptMessage('');
       } catch (err) { setError(err.message||'Falha ao processar as URLs.'); setJob(null); }
       finally { setBusy(false); }
