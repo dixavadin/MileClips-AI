@@ -1145,6 +1145,10 @@ export default function App() {
   };
 
   const start = async (modeOverride = generationMode) => {
+    if (modeOverride !== 'manual' && (!gptAccess.available || !window.mileclips?.chatgpt?.analyzeTranscript)) {
+      setError('Para gerar cortes automaticamente, conecte sua conta ChatGPT e confirme que há um modelo autorizado disponível.');
+      return;
+    }
     const sources = [{ url: url.trim(), count: Number(count) }, ...additionalSources.map(item => ({ url: item.url.trim(), count: Number(item.count) }))].filter(item => item.url);
     const requestedTotal = sources.reduce((sum, item) => sum + item.count, 0);
     if (sources.length > 1) {
@@ -1258,7 +1262,11 @@ export default function App() {
   useEffect(() => {
     if (job?.status !== 'review_required' || !job?.id) return;
     if (autoSelectionJob.current === job.id) return;
-    if (generationMode !== 'manual' && (!gptAccess.available || !window.mileclips?.chatgpt)) return;
+    if (generationMode !== 'manual' && (!gptAccess.available || !window.mileclips?.chatgpt?.analyzeTranscript)) {
+      setError('A análise automática precisa de uma conta ChatGPT conectada e de um modelo autorizado. Conecte a conta e tente novamente.');
+      setGptMessage('');
+      return;
+    }
 
     autoSelectionJob.current = job.id;
     let active = true;
