@@ -101,7 +101,7 @@ export default function App() {
       const probe = document.createElement('video');
       probe.preload = 'metadata';
       probe.onloadedmetadata = () => { setter(Number.isFinite(probe.duration) ? Math.max(0, probe.duration) : 0); probe.src = ''; };
-      probe.onerror = () => setter(0);
+      probe.onerror = () => setter(5);
       probe.src = url;
     };
     readDuration(introPreviewUrl, setIntroDuration);
@@ -1694,8 +1694,8 @@ export default function App() {
               {job?.clips?.length > 0 && (() => {
                 const timelineClips = job.clips.map((clip,index)=>({clip,index,duration:Math.max(0.1,Number(clip.duration||0))})).filter(item=>!clipStates[item.clip.name]?.deleted);
                 const cutsDuration = timelineClips.reduce((sum,item)=>sum+item.duration,0);
-                const introOffset = introFile ? introDuration : 0;
-                const creditsOffset = creditsFile ? creditsDuration : 0;
+                const introOffset = introFile ? Math.max(0.1, Number(introDuration) || 5) : 0;
+                const creditsOffset = creditsFile ? Math.max(0.1, Number(creditsDuration) || 5) : 0;
                 const totalDuration = Math.max(0.1, introOffset + cutsDuration + creditsOffset);
                 totalTimelineDurationRef.current = totalDuration;
                 let offset = introOffset;
@@ -1721,8 +1721,8 @@ export default function App() {
                       <button type="button" title="Excluir corte selecionado" onClick={()=>{if(window.confirm('Excluir este corte do projeto? O arquivo original será preservado até a limpeza confirmada.'))saveClipState({deleted:true});}}><Trash2 size={16}/></button>
                     </div>
                     <div className="timelineAssetTools"><input id="timeline-video-import" className="hiddenAudioInput" type="file" accept="video/*" disabled={additionalVideoBusy} onChange={event=>{const selected=event.target.files?.[0];if(selected)addVideoToProject(selected);event.target.value="";}}/>
-                      <label title="Adicionar intro"><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>setIntroFile(e.target.files?.[0]||null)}/></label>
-                      <label title="Adicionar créditos"><Video size={15}/><input type="file" accept="video/*" onChange={e=>setCreditsFile(e.target.files?.[0]||null)}/></label>
+                      <label title={introFile ? `INTRO adicionada: ${introFile.name}` : "Adicionar intro"}><Clapperboard size={15}/><input type="file" accept="video/*" onChange={e=>{const file=e.target.files?.[0];if(file){setIntroDuration(5);setIntroFile(file);setPreviewAsset(null);setPlayheadTime(0);setProjectEditsConfirmed(false);}e.target.value="";}}/></label>
+                      <label title={creditsFile ? `CRÉDITOS adicionados: ${creditsFile.name}` : "Adicionar créditos"}><Video size={15}/><input type="file" accept="video/*" onChange={e=>{const file=e.target.files?.[0];if(file){setCreditsDuration(5);setCreditsFile(file);setPreviewAsset(null);setPlayheadTime(0);setProjectEditsConfirmed(false);}e.target.value="";}}/></label>
                       <label title="Adicionar música ou áudio"><AudioLines size={15}/><input type="file" accept="audio/*" onChange={e=>handleAudioFileSelected(e.target.files?.[0]||null)}/></label>
                       <button type="button" title="Transições" aria-expanded={showTransitionPicker} onClick={event=>{event.stopPropagation();setShowEffectsPicker(false);setShowTransitionPicker(v=>!v);}}><SplitIcon size={15}/></button>
                     </div>
