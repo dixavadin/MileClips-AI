@@ -948,6 +948,15 @@ FINAL_TRANSITIONS = {
     "cut": {"label": "Corte seco", "fade": 0.0},
     "fade": {"label": "Fade para preto", "fade": 0.6},
     "soft": {"label": "Fade suave", "fade": 1.2},
+    "dissolve": {"label": "Dissolver", "xfade": "fade"},
+    "slide_left": {"label": "Deslizar para esquerda", "xfade": "slideleft"},
+    "slide_right": {"label": "Deslizar para direita", "xfade": "slideright"},
+    "slide_up": {"label": "Deslizar para cima", "xfade": "slideup"},
+    "slide_down": {"label": "Deslizar para baixo", "xfade": "slidedown"},
+    "circle": {"label": "Íris circular", "xfade": "circleopen"},
+    "circle_close": {"label": "Fechar íris", "xfade": "circleclose"},
+    "diagonal": {"label": "Diagonal", "xfade": "diagtl"},
+    "zoom_transition": {"label": "Zoom de transição", "xfade": "zoomin"},
 }
 
 
@@ -1284,11 +1293,50 @@ def render_final_project(job_id: str, settings: dict):
                     "-movflags", "+faststart", str(target)]
         run(command, timeout=7200)
         normalized.append(target)
-    concat_file = work / "concat.txt"
-    concat_file.write_text("".join(f"file '{item.as_posix().replace(chr(39), chr(39)+chr(92)+chr(39)+chr(39))}'\n" for item in normalized), encoding="utf-8")
     final_path = OUTPUT / f"{job_id}_video_final.mp4"
-    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", str(concat_file),
-         "-c", "copy", "-movflags", "+faststart", str(final_path)], timeout=7200)
+    # Monta transições individuais definidas no último corte de cada passagem.
+    # Todos os segmentos já possuem áudio (silêncio é inserido quando necessário),
+    # permitindo sincronizar a passagem visual e o áudio com acrossfade.
+    if len(normalized) == 1:
+        shutil.copy2(normalized[0], final_path)
+    else:
+        transition_duration = 0.5
+        inputs = []
+        for item in normalized:
+            inputs += ["-i", str(item)]
+        filters = []
+        video_label = "0:v"
+        audio_label = "0:a"
+        accumulated_duration = probe(normalized[0])["duration"]
+        for index in range(1, len(normalized)):
+            previous_settings = active[index - 1][1].get("edit_settings", {})
+            transition_id = str(previous_settings.get("transition_after", "cut"))
+            transition_config = FINAL_TRANSITIONS.get(transition_id, FINAL_TRANSITIONS["cut"])
+            xfade_name = transition_config.get("xfade")
+            next_video = f"{index}:v"
+            next_audio = f"{index}:a"
+            if xfade_name:
+                duration = min(transition_duration, accumulated_duration / 2, probe(normalized[index])["duration"] / 2)
+                offset = max(0.0, accumulated_duration - duration)
+                out_video = f"v{index}"
+                out_audio = f"a{index}"
+                filters.append(f"[{video_label}][{next_video}]xfade=transition={xfade_name}:duration={duration:.3f}:offset={offset:.3f}[{out_video}]")
+                filters.append(f"[{audio_label}][{next_audio}]acrossfade=d={duration:.3f}:c1=tri:c2=tri[{out_audio}]")
+                video_label, audio_label = out_video, out_audio
+                accumulated_duration += probe(normalized[index])["duration"] - duration
+            else:
+                # Corte seco: concatena o par mantendo áudio e vídeo sincronizados.
+                out_video = f"vc{index}"
+                out_audio = f"ac{index}"
+                filters.append(f"[{video_label}][{next_video}]concat=n=2:v=1:a=0[{out_video}]")
+                filters.append(f"[{audio_label}][{next_audio}]concat=n=2:v=0:a=1[{out_audio}]")
+                video_label, audio_label = out_video, out_audio
+                accumulated_duration += probe(normalized[index])["duration"]
+        run(["ffmpeg", "-y", *inputs, "-filter_complex", ";".join(filters),
+             "-map", f"[{video_label}]", "-map", f"[{audio_label}]",
+             "-c:v", "libx264", "-preset", "veryfast", "-crf", "22",
+             "-c:a", "aac", "-b:a", "128k", "-pix_fmt", "yuv420p",
+             "-movflags", "+faststart", str(final_path)], timeout=7200)
     audio_asset = next(iter(folder.glob("audio.*")), None) if folder.exists() else None
     if audio_asset and audio_asset.is_file():
         mixed_path = final_path.with_name(final_path.stem + "_audio.mp4")
