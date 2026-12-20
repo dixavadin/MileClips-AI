@@ -670,3 +670,9 @@
   background:#302852;
   border-radius:4px;
 }
+
+/* Intro e créditos são cenas próprias, fora da área dos cortes. */
+.videoAssetBlock{cursor:pointer;z-index:5;}
+.videoAssetBlock:hover{filter:brightness(1.25);outline:1px solid #d7c8ff;}
+.introBlock{left:0;width:9%;}
+.creditsBlock{right:0;width:11%;}
