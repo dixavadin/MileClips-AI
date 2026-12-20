@@ -609,3 +609,36 @@
 .committedSourceInfo span{font-size:11px;color:#d4d4d8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .committedSourceInfo small{font-size:11px;color:#a1a1aa;white-space:nowrap}
 .addSourceButton:disabled{opacity:.45;cursor:not-allowed}
+
+/* Demonstração animada da transição selecionada */
+.transitionExample{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-left:8px}
+.transitionExample>b{font-size:9px;color:#d7dbea}
+.transitionExampleStage{position:relative;display:flex;width:132px;height:48px;overflow:hidden;border:1px solid #59617b;border-radius:5px;background:#111827;isolation:isolate}
+.transitionExampleScene{position:absolute;inset:0;display:grid;place-items:center;font-size:7px;font-weight:800;letter-spacing:.5px;color:#fff}
+.sceneBefore{background:linear-gradient(120deg,#56458c,#293c60)}
+.sceneAfter{background:linear-gradient(120deg,#168c83,#286044);clip-path:inset(0 0 0 100%);animation:transitionExampleReveal 1.8s ease-in-out infinite}
+.transitionExample-fade .sceneAfter{clip-path:none;animation:transitionExampleFade 1.8s ease-in-out infinite}
+.transitionExample-soft .sceneAfter{clip-path:none;animation:transitionExampleSoft 1.8s ease-in-out infinite}
+.transitionExample-dissolve .sceneAfter{clip-path:none;animation:transitionExampleDissolve 1.8s steps(8,end) infinite}
+.transitionExample-slide_left .sceneAfter{clip-path:none;animation:transitionExampleSlideLeft 1.8s ease-in-out infinite}
+.transitionExample-slide_right .sceneAfter{clip-path:none;animation:transitionExampleSlideRight 1.8s ease-in-out infinite}
+.transitionExample-slide_up .sceneAfter{clip-path:none;animation:transitionExampleSlideUp 1.8s ease-in-out infinite}
+.transitionExample-slide_down .sceneAfter{clip-path:none;animation:transitionExampleSlideDown 1.8s ease-in-out infinite}
+.transitionExample-circle .sceneAfter{clip-path:circle(0 at 50% 50%);animation:transitionExampleIris 1.8s ease-in-out infinite}
+.transitionExample-circle_close .sceneAfter{clip-path:circle(75% at 50% 50%);animation:transitionExampleIrisClose 1.8s ease-in-out infinite}
+.transitionExample-diagonal .sceneAfter{clip-path:polygon(0 0,0 0,0 0);animation:transitionExampleDiagonal 1.8s ease-in-out infinite}
+.transitionExample-zoom_transition .sceneAfter{clip-path:none;animation:transitionExampleZoom 1.8s ease-in-out infinite}
+.transitionExample small{font-size:8px;color:#9ca6bd}
+@keyframes transitionExampleReveal{0%,15%{clip-path:inset(0 0 0 100%)}85%,100%{clip-path:inset(0)}}
+@keyframes transitionExampleFade{0%,15%{opacity:0}85%,100%{opacity:1}}
+@keyframes transitionExampleSoft{0%,15%{opacity:0;filter:blur(9px)}85%,100%{opacity:1;filter:blur(0)}}
+@keyframes transitionExampleDissolve{0%,15%{opacity:0}85%,100%{opacity:1}}
+@keyframes transitionExampleSlideLeft{0%,15%{transform:translateX(100%)}85%,100%{transform:translateX(0)}}
+@keyframes transitionExampleSlideRight{0%,15%{transform:translateX(-100%)}85%,100%{transform:translateX(0)}}
+@keyframes transitionExampleSlideUp{0%,15%{transform:translateY(100%)}85%,100%{transform:translateY(0)}}
+@keyframes transitionExampleSlideDown{0%,15%{transform:translateY(-100%)}85%,100%{transform:translateY(0)}}
+@keyframes transitionExampleIris{0%,15%{clip-path:circle(0 at 50% 50%)}85%,100%{clip-path:circle(75% at 50% 50%)}}
+@keyframes transitionExampleIrisClose{0%,15%{clip-path:circle(75% at 50% 50%)}85%,100%{clip-path:circle(0 at 50% 50%)}}
+@keyframes transitionExampleDiagonal{0%,15%{clip-path:polygon(0 0,0 0,0 0)}85%,100%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
+@keyframes transitionExampleZoom{0%,15%{transform:scale(1.7);opacity:0}85%,100%{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.transitionExampleScene{animation:none!important}.transitionExample .sceneAfter{clip-path:none;opacity:1}}
