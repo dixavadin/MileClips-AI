@@ -1579,7 +1579,7 @@ export default function App() {
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
                   previewUrl ? <>
-                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})` }} key={job.clips[previewClipIndex]?.name}
+                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})${clipEffect === "grayscale" ? " grayscale(1)" : clipEffect === "sepia" ? " sepia(1)" : ""}`, transform: clipEffect === "zoom" ? "scale(1.08)" : clipEffect === "slide" ? "translateX(3%)" : "none" }} key={job.clips[previewClipIndex]?.name}
                       src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled}
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
