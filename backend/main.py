@@ -455,7 +455,7 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     contrast = max(0.0, min(2.0, float(edit_settings.get("contrast", 1) or 1)))
     saturation = max(0.0, min(3.0, float(edit_settings.get("saturation", 1) or 1)))
     effect = str(edit_settings.get("effect", "none"))
-    if effect not in {"none", "grayscale", "sepia", "fade", "zoom", "slide"}:
+    if effect not in {"none", "grayscale", "sepia", "fade", "zoom", "slide", "vivid", "warm", "cool", "cinematic", "invert", "mirror", "blur", "sharpen"}:
         effect = "none"
     original_volume = max(0.0, min(2.0, float(edit_settings.get("original_volume", 1) or 0)))
     music_volume = max(0.0, min(1.0, float(edit_settings.get("music_volume", 0.12) or 0)))
@@ -477,6 +477,14 @@ def render_clip(video: Path, clip: dict, dest: Path, info: dict, captions: bool,
     elif effect == "sepia": color_filter += ",colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131"
     elif effect == "zoom": color_filter += ",scale=iw*1.08:ih*1.08,crop=1080:1920"
     elif effect == "slide": color_filter += ",crop=iw:ih:x='(in_w-out_w)*t/2':y=0"
+    elif effect == "vivid": color_filter += ",eq=contrast=1.12:saturation=1.5"
+    elif effect == "warm": color_filter += ",colorbalance=rs=0.08:gs=0.025:bs=-0.06"
+    elif effect == "cool": color_filter += ",colorbalance=rs=-0.06:gs=0.015:bs=0.08"
+    elif effect == "cinematic": color_filter += ",eq=contrast=1.22:saturation=0.82:brightness=-0.025"
+    elif effect == "invert": color_filter += ",negate"
+    elif effect == "mirror": color_filter += ",hflip"
+    elif effect == "blur": color_filter += ",gblur=sigma=2"
+    elif effect == "sharpen": color_filter += ",unsharp=5:5:0.8:3:3:0.4"
     # Fade In/Out nunca é aplicado ao stream de vídeo.
     video_filter = video_graph + color_filter + ",format=yuv420p[v]"
 
@@ -1534,7 +1542,7 @@ def update_output_captions(filename: str, payload: dict):
                                  "brightness": brightness, "contrast": contrast,
                                  "saturation": saturation, "original_volume": original_volume,
                                  "music_volume": music_volume,
-                                 "effect": str(settings.get("effect", "none")) if str(settings.get("effect", "none")) in {"none", "grayscale", "sepia", "fade", "zoom", "slide"} else "none"}
+                                 "effect": str(settings.get("effect", "none")) if str(settings.get("effect", "none")) in {"none", "grayscale", "sepia", "fade", "zoom", "slide", "vivid", "warm", "cool", "cinematic", "invert", "mirror", "blur", "sharpen"} else "none"}
     if "image_overlays" in payload:
         overlays = payload.get("image_overlays")
         if not isinstance(overlays, list) or len(overlays) > 100:
