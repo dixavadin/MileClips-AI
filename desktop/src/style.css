@@ -609,3 +609,20 @@
 .committedSourceInfo span{font-size:11px;color:#d4d4d8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .committedSourceInfo small{font-size:11px;color:#a1a1aa;white-space:nowrap}
 .addSourceButton:disabled{opacity:.45;cursor:not-allowed}
+
+
+/* Espaço dedicado entre os clipes para identificar claramente cada transição. */
+.videoLane .transitionInlineIcon{
+  width:24px!important;height:34px!important;
+  border:1px solid #667085!important;border-radius:6px!important;
+  background:#242b38!important;color:#aeb8ca!important;
+  font-size:15px!important;line-height:1!important;
+  box-shadow:0 0 0 2px #111923,0 2px 8px #0008!important;
+}
+.videoLane .transitionInlineIcon.hasTransition{
+  border-color:#b49aff!important;
+  background:linear-gradient(145deg,#49356f,#30254d)!important;
+  color:#e7d9ff!important;
+  box-shadow:0 0 0 2px #111923,0 0 12px #a78bfa88!important;
+}
+.videoLane .transitionInlineIcon:hover{transform:translate(-50%,-50%) scale(1.12)!important}
