@@ -708,27 +708,28 @@ export default function App() {
     if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
     captionDragRef.current = null;
     const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (drag.edge === 'move' && Math.abs(delta) < 0.35) {
-      setSelectedCaption({ clipIndex: segment.index, clipName: segment.clip.name, index });
-      setPreviewClipIndex(segment.index);
-      return;
+    if (drag.edge === 'move' && Math.abs(delta) < 0.35) { setSelectedCaption({clipIndex:segment.index,clipName:segment.clip.name,index}); setPreviewClipIndex(segment.index); return; }
+    let destination=segment, nextStart=drag.start, nextEnd=drag.end;
+    if(drag.edge==='move'){
+      const length=Math.max(0.1,drag.end-drag.start);
+      const globalStart=Math.max(0,Math.min(totalTimelineDurationRef.current-0.1,segment.offset+drag.start+delta));
+      destination=segments.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||segments[segments.length-1]||segment;
+      nextStart=Math.max(0,Math.min(destination.duration-0.1,globalStart-destination.offset)); nextEnd=Math.min(destination.duration,nextStart+length);
+      const source=captionTimelineByClip[segment.clip.name]||[], moved=source[index], sourceNext=source.filter((_,i)=>i!==index);
+      const target=destination.clip.name===segment.clip.name?sourceNext:(captionTimelineByClip[destination.clip.name]||[]);
+      const inserted=target.length, item={...moved,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))};
+      setCaptionTimelineByClip(current=>({...current,[segment.clip.name]:sourceNext,[destination.clip.name]:[...target,item]}));
+      if(job?.clips?.[previewClipIndex]?.name===segment.clip.name)setCaptionDrafts(sourceNext);
+      if(job?.clips?.[previewClipIndex]?.name===destination.clip.name)setCaptionDrafts([...target,item]);
+      setSelectedCaption({clipIndex:destination.index,clipName:destination.clip.name,index:inserted});
+    }else{
+      if(drag.edge==='left')nextStart=Math.max(0,Math.min(drag.end-0.1,drag.start+delta));else nextEnd=Math.max(drag.start+0.1,Math.min(drag.duration,drag.end+delta));
+      const updated=(captionTimelineByClip[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
+      setCaptionTimelineByClip(current=>({...current,[segment.clip.name]:updated}));if(job?.clips?.[previewClipIndex]?.name===segment.clip.name)setCaptionDrafts(updated);
+      setSelectedCaption({clipIndex:segment.index,clipName:segment.clip.name,index});
     }
-    let nextStart = drag.start;
-    let nextEnd = drag.end;
-    if (drag.edge === 'left') nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta));
-    else if (drag.edge === 'right') nextEnd = Math.max(drag.start + 0.1, Math.min(drag.duration, drag.end + delta));
-    else {
-      const length = drag.end - drag.start;
-      nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
-      nextEnd = nextStart + length;
-    }
-    setCaptionDrafts(current => current.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item));
-    setCaptionTimelineByClip(current=>({...current,[segment.clip.name]:(current[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item)}));
-    setSelectedCaption({ clipIndex: segment.index, clipName: segment.clip.name, index });
-    setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
-    setCaptionStatus('Posição da legenda alterada. Use Salvar edição do corte para gravar.');
-  };
-  const handleAudioFileSelected = file => {
+    setPreviewClipIndex(destination.index);setProjectEditsConfirmed(false);setCaptionStatus('Legenda reposicionada na timeline. Salve a edição do corte para confirmar.');
+  };  const handleAudioFileSelected = file => {
     setAudioFile(file || null);
     setAudioTrackOffset(0);
     setAudioTrackDuration(0);
@@ -1049,32 +1050,26 @@ export default function App() {
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const handleImagePointerUp = (event, segment, overlay, index) => {
-    const drag = imageDragRef.current;
-    if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
-    imageDragRef.current = null;
-    const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (drag.edge === 'move' && Math.abs(delta) < 0.25) {
-      setSelectedImageOverlay({ clipIndex: segment.index, clipName: segment.clip.name, index });
-      setPreviewClipIndex(segment.index); return;
+    const drag=imageDragRef.current;if(!drag||drag.clipName!==segment.clip.name||drag.index!==index)return;imageDragRef.current=null;
+    const delta=(event.clientX-drag.startX)/Math.max(1,drag.laneWidth)*totalTimelineDurationRef.current;
+    if(drag.edge==='move'&&Math.abs(delta)<0.25){setSelectedImageOverlay({clipIndex:segment.index,clipName:segment.clip.name,index});setPreviewClipIndex(segment.index);return;}
+    let destination=segment,nextStart=drag.start,nextEnd=drag.end;
+    if(drag.edge==='move'){
+      const length=Math.max(0.1,drag.end-drag.start),globalStart=Math.max(0,Math.min(totalTimelineDurationRef.current-0.1,segment.offset+drag.start+delta));
+      destination=segments.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||segments[segments.length-1]||segment;
+      nextStart=Math.max(0,Math.min(destination.duration-0.1,globalStart-destination.offset));nextEnd=Math.min(destination.duration,nextStart+length);
+      const source=imageOverlayTimelineByClip[segment.clip.name]||[],moved=source[index],sourceNext=source.filter((_,i)=>i!==index),target=destination.clip.name===segment.clip.name?sourceNext:(imageOverlayTimelineByClip[destination.clip.name]||[]),inserted=target.length,item={...moved,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))};
+      setImageOverlayTimelineByClip(current=>({...current,[segment.clip.name]:sourceNext,[destination.clip.name]:[...target,item]}));
+      if(job?.clips?.[previewClipIndex]?.name===segment.clip.name)setImageOverlayDrafts(sourceNext);if(job?.clips?.[previewClipIndex]?.name===destination.clip.name)setImageOverlayDrafts([...target,item]);
+      setSelectedImageOverlay({clipIndex:destination.index,clipName:destination.clip.name,index:inserted});
+    }else{
+      if(drag.edge==='left')nextStart=Math.max(0,Math.min(drag.end-0.1,drag.start+delta));else nextEnd=Math.max(drag.start+0.1,Math.min(drag.duration,drag.end+delta));
+      const updated=(imageOverlayTimelineByClip[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
+      setImageOverlayTimelineByClip(current=>({...current,[segment.clip.name]:updated}));if(job?.clips?.[previewClipIndex]?.name===segment.clip.name)setImageOverlayDrafts(updated);
+      setSelectedImageOverlay({clipIndex:segment.index,clipName:segment.clip.name,index});
     }
-    let nextStart = drag.start;
-    let nextEnd = drag.end;
-    if (drag.edge === 'left') nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta));
-    else if (drag.edge === 'right') nextEnd = Math.max(drag.start + 0.1, Math.min(drag.duration, drag.end + delta));
-    else {
-      const length = drag.end - drag.start;
-      nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
-      nextEnd = nextStart + length;
-    }
-    const base = imageOverlayTimelineByClip[segment.clip.name] || [];
-    const updated = base.map((item, i) => i === index ? { ...item, start: Number(nextStart.toFixed(3)), end: Number(nextEnd.toFixed(3)) } : item);
-    setImageOverlayTimelineByClip(current => ({ ...current, [segment.clip.name]: updated }));
-    if (job?.clips?.[previewClipIndex]?.name === segment.clip.name) setImageOverlayDrafts(updated);
-    setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
-    setCaptionStatus(drag.edge === 'move' ? 'Imagem reposicionada na timeline.' : 'Duração da imagem ajustada pela borda na timeline. Salve as edições para confirmar.');
-  };
-
-  const addFreeText = () => {
+    setPreviewClipIndex(destination.index);setProjectEditsConfirmed(false);setCaptionStatus(drag.edge==='move'?'Imagem movida para a posição escolhida na timeline.':'Duração da imagem ajustada. Salve as edições para confirmar.');
+  };  const addFreeText = () => {
     const duration = Number(job?.clips?.[previewClipIndex]?.duration || 0);
     const start = Math.max(0, Math.min(Math.max(0, duration - 0.5), Number(playheadTime || 0)));
     const end = Math.min(duration, start + 3);
@@ -1099,33 +1094,26 @@ export default function App() {
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const handleTextOverlayPointerUp = (event, segment, overlay, index) => {
-    const drag = textOverlayDragRef.current;
-    if (!drag || drag.clipName !== segment.clip.name || drag.index !== index) return;
-    textOverlayDragRef.current = null;
-    const delta = (event.clientX - drag.startX) / Math.max(1, drag.laneWidth) * totalTimelineDurationRef.current;
-    if (drag.edge === 'move' && Math.abs(delta) < 0.35) {
+    const drag=textOverlayDragRef.current;if(!drag||drag.clipName!==segment.clip.name||drag.index!==index)return;textOverlayDragRef.current=null;
+    const delta=(event.clientX-drag.startX)/Math.max(1,drag.laneWidth)*totalTimelineDurationRef.current;
+    if(drag.edge==='move'&&Math.abs(delta)<0.35){setSelectedTextOverlay({clipIndex:segment.index,clipName:segment.clip.name,index});setPreviewClipIndex(segment.index);return;}
+    let destination=segment,nextStart=drag.start,nextEnd=drag.end;
+    if(drag.edge==='move'){
+      const length=Math.max(0.1,drag.end-drag.start),globalStart=Math.max(0,Math.min(totalTimelineDurationRef.current-0.1,segment.offset+drag.start+delta));
+      destination=segments.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||segments[segments.length-1]||segment;
+      nextStart=Math.max(0,Math.min(destination.duration-0.1,globalStart-destination.offset));nextEnd=Math.min(destination.duration,nextStart+length);
+      const source=textOverlayTimelineByClip[segment.clip.name]||[],moved=source[index],sourceNext=source.filter((_,i)=>i!==index),target=destination.clip.name===segment.clip.name?sourceNext:(textOverlayTimelineByClip[destination.clip.name]||[]),inserted=target.length,item={...moved,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))};
+      setTextOverlayTimelineByClip(current=>({...current,[segment.clip.name]:sourceNext,[destination.clip.name]:[...target,item]}));
+      if(job?.clips?.[previewClipIndex]?.name===segment.clip.name)setTextOverlayDrafts(sourceNext);if(job?.clips?.[previewClipIndex]?.name===destination.clip.name)setTextOverlayDrafts([...target,item]);
+      setSelectedTextOverlay({clipIndex:destination.index,clipName:destination.clip.name,index:inserted});
+    }else{
+      if(drag.edge==='left')nextStart=Math.max(0,Math.min(drag.end-0.1,drag.start+delta));else nextEnd=Math.max(drag.start+0.1,Math.min(drag.duration,drag.end+delta));
+      const updated=(textOverlayTimelineByClip[segment.clip.name]||[]).map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
+      setTextOverlayTimelineByClip(current=>({...current,[segment.clip.name]:updated}));if(job?.clips?.[previewClipIndex]?.name===segment.clip.name)setTextOverlayDrafts(updated);
       setSelectedTextOverlay({clipIndex:segment.index,clipName:segment.clip.name,index});
-      setPreviewClipIndex(segment.index);
-      return;
     }
-    let nextStart = drag.start;
-    let nextEnd = drag.end;
-    if (drag.edge === 'left') nextStart = Math.max(0, Math.min(drag.end - 0.1, drag.start + delta));
-    else if (drag.edge === 'right') nextEnd = Math.max(drag.start + 0.1, Math.min(drag.duration, drag.end + delta));
-    else {
-      const length = drag.end - drag.start;
-      nextStart = Math.max(0, Math.min(drag.duration - length, drag.start + delta));
-      nextEnd = nextStart + length;
-    }
-    const baseItems = textOverlayTimelineByClip[segment.clip.name] || textOverlayDrafts;
-    const updated = baseItems.map((item,i)=>i===index?{...item,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))}:item);
-    if (job?.clips?.[previewClipIndex]?.name === segment.clip.name) setTextOverlayDrafts(updated);
-    setTextOverlayTimelineByClip(current=>({...current,[segment.clip.name]:updated}));
-    setPreviewClipIndex(segment.index); setProjectEditsConfirmed(false);
-    setCaptionStatus('Posição do texto alterada. Salve o texto livre para gravar.');
-  };
-
-  const saveCaptionCorrections = async () => {
+    setPreviewClipIndex(destination.index);setProjectEditsConfirmed(false);setCaptionStatus('Texto movido para a posição escolhida na timeline. Salve as edições para confirmar.');
+  };  const saveCaptionCorrections = async () => {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name || captionBusy) return;
     setCaptionBusy(true);
