@@ -52,16 +52,6 @@ export default function App() {
   const [captionModalOpen, setCaptionModalOpen] = useState(false);
   const [captionIndex, setCaptionIndex] = useState(0);
   const [captionStyleDraft, setCaptionStyleDraft] = useState({ font_size: 66, color: '#FFFFFF', font_family: 'Arial' });
-  useEffect(() => {
-    const url = introFile ? URL.createObjectURL(introFile) : '';
-    setIntroPreviewUrl(url);
-    return () => { if (url) URL.revokeObjectURL(url); };
-  }, [introFile]);
-  useEffect(() => {
-    const url = creditsFile ? URL.createObjectURL(creditsFile) : '';
-    setCreditsPreviewUrl(url);
-    return () => { if (url) URL.revokeObjectURL(url); };
-  }, [creditsFile]);
   const previewVideoRef = useRef(null);
   const previewAudioRef = useRef(null);
   const [audioPreviewUrl, setAudioPreviewUrl] = useState('');
@@ -101,6 +91,16 @@ export default function App() {
   const [introPreviewUrl, setIntroPreviewUrl] = useState('');
   const [creditsPreviewUrl, setCreditsPreviewUrl] = useState('');
   const [previewAsset, setPreviewAsset] = useState(null);
+  useEffect(() => {
+    const url = introFile ? URL.createObjectURL(introFile) : '';
+    setIntroPreviewUrl(url);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [introFile]);
+  useEffect(() => {
+    const url = creditsFile ? URL.createObjectURL(creditsFile) : '';
+    setCreditsPreviewUrl(url);
+    return () => { if (url) URL.revokeObjectURL(url); };
+  }, [creditsFile]);
   const [audioFile, setAudioFile] = useState(null);
   const [audioTrackMuted, setAudioTrackMuted] = useState(false);
   const [audioTrackOffset, setAudioTrackOffset] = useState(0);
