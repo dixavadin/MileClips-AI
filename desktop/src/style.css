@@ -642,3 +642,31 @@
 @keyframes transitionExampleDiagonal{0%,15%{clip-path:polygon(0 0,0 0,0 0)}85%,100%{clip-path:polygon(0 0,100% 0,100% 100%,0 100%)}}
 @keyframes transitionExampleZoom{0%,15%{transform:scale(1.7);opacity:0}85%,100%{transform:scale(1);opacity:1}}
 @media(prefers-reduced-motion:reduce){.transitionExampleScene{animation:none!important}.transitionExample .sceneAfter{clip-path:none;opacity:1}}
+
+
+/* Popovers de efeitos e transições: manter visíveis e interativos sobre a timeline. */
+.timelineViewport .transitionPicker{
+  position:relative;
+  z-index:80;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  width:max-content;
+  max-width:calc(100% - 16px);
+  min-height:42px;
+  margin:8px 8px 12px 90px;
+  pointer-events:auto;
+  isolation:isolate;
+}
+.timelineViewport .transitionPicker select,
+.timelineViewport .transitionPicker button{
+  position:relative;
+  z-index:81;
+  pointer-events:auto;
+}
+.trackIcons.videoTrackIcons button[aria-expanded="true"],
+.timelineAssetTools button[aria-expanded="true"]{
+  color:#d5c8ff;
+  background:#302852;
+  border-radius:4px;
+}
