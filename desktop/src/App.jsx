@@ -699,7 +699,7 @@ export default function App() {
     const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
     captionDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, edge,
       startX: event.clientX, start: Number(caption.start || 0), end: Number(caption.end || 0),
-      laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width,
+      laneWidth: Math.max(event.currentTarget.parentElement.scrollWidth || 0, event.currentTarget.parentElement.getBoundingClientRect().width || 0),
       duration: segment.duration, moved: false };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
@@ -1045,7 +1045,7 @@ export default function App() {
     const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
     imageDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, edge, startX: event.clientX,
       start: Number(overlay.start || 0), end: Number(overlay.end || 0),
-      laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width, duration: segment.duration };
+      laneWidth: Math.max(event.currentTarget.parentElement.scrollWidth || 0, event.currentTarget.parentElement.getBoundingClientRect().width || 0), duration: segment.duration };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
   const handleImagePointerUp = (event, segment, overlay, index) => {
@@ -1094,7 +1094,7 @@ export default function App() {
     const edge = event.target.closest('[data-resize-edge]')?.dataset.resizeEdge || 'move';
     textOverlayDragRef.current = { clipName: segment.clip.name, clipIndex: segment.index, index, edge,
       startX: event.clientX, start: Number(overlay.start || 0), end: Number(overlay.end || 0),
-      laneWidth: event.currentTarget.parentElement.getBoundingClientRect().width,
+      laneWidth: Math.max(event.currentTarget.parentElement.scrollWidth || 0, event.currentTarget.parentElement.getBoundingClientRect().width || 0),
       duration: segment.duration };
     event.currentTarget.setPointerCapture?.(event.pointerId);
   };
