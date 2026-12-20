@@ -1084,7 +1084,29 @@ export default function App() {
       setSelectedImageOverlay({clipIndex:segment.index,clipName:segment.clip.name,index});
     }
     setPreviewClipIndex(destination.index);setProjectEditsConfirmed(false);setCaptionStatus(drag.edge==='move'?'Imagem movida para a posição escolhida na timeline.':'Duração da imagem ajustada. Salve as edições para confirmar.');
-  };  const addFreeText = () => {
+  };  const deleteTextOverlay = async (clip, index) => {
+    if (!clip?.name) return;
+    const updated = (textOverlayTimelineByClip[clip.name] || []).filter((_, itemIndex) => itemIndex !== index);
+    dirtyTimelineOverlayClipsRef.current.add(clip.name);
+    setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: updated }));
+    if (clip.name === job?.clips?.[previewClipIndex]?.name) setTextOverlayDrafts(updated);
+    setSelectedTextOverlay(null);
+    setProjectEditsConfirmed(false);
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text_overlays: updated })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível excluir o texto.');
+      setCaptionStatus('Texto excluído e alteração salva.');
+    } catch (err) {
+      setCaptionStatus('O texto foi removido da timeline, mas não foi possível salvar a exclusão: ' + (err.message || 'erro desconhecido'));
+    }
+  };
+
+  const addFreeText = () => {
     const duration = Number(job?.clips?.[previewClipIndex]?.duration || 0);
     const start = Math.max(0, Math.min(Math.max(0, duration - 0.5), Number(playheadTime || 0)));
     const end = Math.min(duration, start + 3);
@@ -1728,7 +1750,7 @@ export default function App() {
                       </div>
                     </div>
                     <div className="timelineTrackRow">
-                      <div className="trackLabel"><b>TEXTO</b><div className="trackIcons"><button type="button" title="Adicionar texto livre" onClick={addFreeText}><Plus size={12}/></button><button type="button" title="Apagar texto selecionado" disabled={!selectedTextOverlay} onClick={()=>{const clip=job?.clips?.[selectedTextOverlay.clipIndex];if(!clip)return;const next=(textOverlayTimelineByClip[clip.name]||[]).filter((_,i)=>i!==selectedTextOverlay.index);setTextOverlayTimelineByClip(v=>({...v,[clip.name]:next}));if(clip.name===job?.clips?.[previewClipIndex]?.name)setTextOverlayDrafts(next);setSelectedTextOverlay(null);setProjectEditsConfirmed(false);}}><Minus size={12}/></button><button type="button" title="Editar texto selecionado" disabled={!selectedTextOverlay} onClick={()=>{const clip=job?.clips?.[selectedTextOverlay.clipIndex];if(!clip)return;setPreviewClipIndex(selectedTextOverlay.clipIndex);setTextOverlayDrafts(textOverlayTimelineByClip[clip.name]||[]);setTextOverlayIndex(selectedTextOverlay.index);setTextOverlayModalOpen(true);}}><Pencil size={12}/></button></div></div>
+                      <div className="trackLabel"><b>TEXTO</b><div className="trackIcons"><button type="button" title="Adicionar texto livre" onClick={addFreeText}><Plus size={12}/></button><button type="button" title="Apagar texto selecionado" disabled={!selectedTextOverlay} onClick={()=>{const clip=job?.clips?.[selectedTextOverlay.clipIndex];if(clip)deleteTextOverlay(clip,selectedTextOverlay.index);}}><Minus size={12}/></button><button type="button" title="Editar texto selecionado" disabled={!selectedTextOverlay} onClick={()=>{const clip=job?.clips?.[selectedTextOverlay.clipIndex];if(!clip)return;setPreviewClipIndex(selectedTextOverlay.clipIndex);setTextOverlayDrafts(textOverlayTimelineByClip[clip.name]||[]);setTextOverlayIndex(selectedTextOverlay.index);setTextOverlayModalOpen(true);}}><Pencil size={12}/></button></div></div>
                       <div className="trackLane freeTextLane" style={{minWidth:(100*timelineZoom/100)+'%'}}>
                         {timelineTrackVisible && segments.map(segment=>(textOverlayTimelineByClip[segment.clip.name]||[]).map((overlay,index)=>{
                           const left=((segment.offset+Number(overlay.start||0))/totalDuration)*100;
@@ -1871,7 +1893,7 @@ export default function App() {
               <label>Posição <select value={textOverlayDrafts[textOverlayIndex].style?.position||'center'} onChange={event=>setTextOverlayDrafts(current=>current.map((item,index)=>index===textOverlayIndex?{...item,style:{...item.style,position:event.target.value}}:item))}><option value="top">Superior</option><option value="center">Centro</option><option value="bottom">Inferior</option></select></label>
             </div>
             <div className="captionModalActions">
-              <button type="button" className="editSecondary" onClick={()=>{const updated=textOverlayDrafts.filter((_,index)=>index!==textOverlayIndex);const clipName=job?.clips?.[previewClipIndex]?.name;setTextOverlayDrafts(updated);if(clipName)setTextOverlayTimelineByClip(current=>({...current,[clipName]:updated}));setTextOverlayModalOpen(false);setProjectEditsConfirmed(false);}}>Excluir</button>
+              <button type="button" className="editSecondary" onClick={()=>{const clip=job?.clips?.[previewClipIndex];if(clip)deleteTextOverlay(clip,textOverlayIndex);setTextOverlayModalOpen(false);}}>Excluir</button>
               <button type="button" className="editPrimary" disabled={captionBusy||!textOverlayDrafts[textOverlayIndex].text.trim()} onClick={saveTextOverlays}>{captionBusy?<Loader2 className="spin" size={15}/>:<CheckCircle2 size={15}/>} Salvar texto</button>
               <button type="button" className="editSecondary" onClick={()=>setTextOverlayModalOpen(false)}>Fechar</button>
             </div>
