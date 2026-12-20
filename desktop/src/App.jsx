@@ -947,7 +947,7 @@ export default function App() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
       setCaptionStatus(result.message || 'Corte atualizado.');
-      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: fadeTarget, trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } } }));
+      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: 'music', trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } } }));
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: imageOverlayDrafts }));
