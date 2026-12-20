@@ -1854,12 +1854,13 @@ export default function App() {
                 {finalStatus.status === 'error' && <p className="error">{finalStatus.error}</p>}
                 {finalStatus.status === 'rendering' && <p className="chatNotice"><Loader2 className="spin" size={15}/> {finalStatus.message || 'Exportando vídeo final...'}</p>}
                 {finalStatus.status === 'completed' && <div className="finalExportDone"><p>✓ Vídeo final exportado com sucesso.</p><button type="button" className="primaryButton" onClick={downloadFinalProject}><Download size={16}/> Baixar vídeo final</button>{job?.clips?.length>0 && <button type="button" className="primaryButton" onClick={cleanupProject}>Limpar intermediários...</button>}{finalStatus.cleanupMessage && <p className="chatNotice">{finalStatus.cleanupMessage}</p>}</div>}
-                {finalStatus.status !== 'completed' && job?.clips?.length > 0 && <>
+                {job?.clips?.length > 0 && <>
+                  {finalStatus.status === 'completed' && <p className="chatNotice">Você pode continuar editando este projeto e gerar uma nova versão. O vídeo atual será substituído somente quando a nova exportação terminar com sucesso.</p>}
                   <button type="button" className="editSecondary" disabled={confirmingEdits || finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted)} onClick={confirmProjectEdits}>
                     {confirmingEdits ? <Loader2 className="spin" size={15}/> : <CheckCircle2 size={15}/>} {confirmingEdits ? 'Confirmando edição...' : projectEditsConfirmed ? 'Edição confirmada' : 'Confirmar edição do projeto'}
                   </button>
                   <button type="button" className="primaryButton" disabled={!projectEditsConfirmed || finalBusy || finalStatus.status === 'rendering' || !job.clips.some(clip=>!clipStates[clip.name]?.deleted) || job.clips.some(clip=>!clipStates[clip.name]?.deleted && !clipStates[clip.name]?.approved)} onClick={renderFinalProject}>
-                  {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16}/> : <Video size={16}/>} GERAR VÍDEO FINAL
+                  {finalBusy || finalStatus.status === 'rendering' ? <Loader2 className="spin" size={16}/> : <Video size={16}/>} {finalStatus.status === 'completed' ? 'REGERAR VÍDEO FINAL' : 'GERAR VÍDEO FINAL'}
                   </button>
                 </>}
               </section>}
