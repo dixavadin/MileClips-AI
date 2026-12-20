@@ -296,8 +296,9 @@ export default function App() {
     }
     let active = true;
     let objectUrl = '';
-    setPreviewUrl('');
-    setPreviewError('Carregando prévia...');
+    // Mantém o último quadro visível enquanto prepara o próximo corte.
+    // Não exibe estado textual de "Carregando prévia" nem apaga a imagem atual.
+    setPreviewError('');
     fetch(API + (clip.url || ('/outputs/' + encodeURIComponent(clip.name))))
       .then(async (response) => {
         if (!response.ok) throw new Error('HTTP ' + response.status + ': ' + await response.text());
@@ -1579,8 +1580,7 @@ export default function App() {
               <div className="phone">
                 {job?.status === "completed" && job?.clips?.length > 0 ? (
                   previewUrl ? <>
-                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})${({ grayscale: " grayscale(1)", sepia: " sepia(1)", vivid: " saturate(1.5) contrast(1.12)", warm: " sepia(0.28) saturate(1.15)", cool: " hue-rotate(12deg) saturate(1.1)", cinematic: " contrast(1.22) saturate(0.82) brightness(0.975)", invert: " invert(1)", blur: " blur(2px)", sharpen: " contrast(1.15)" }[clipEffect] || "")}`, transform: clipEffect === "zoom" ? "scale(1.08)" : clipEffect === "slide" ? "translateX(3%)" : clipEffect === "mirror" ? "scaleX(-1)" : "none" }} key={job.clips[previewClipIndex]?.name}
-                      src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled}
+                    <video ref={previewVideoRef} className="previewVideo" style={{ filter: `brightness(${1 + Number(colorSettings.brightness || 0)}) contrast(${Number(colorSettings.contrast || 1)}) saturate(${Number(colorSettings.saturation || 1)})${({ grayscale: " grayscale(1)", sepia: " sepia(1)", vivid: " saturate(1.5) contrast(1.12)", warm: " sepia(0.28) saturate(1.15)", cool: " hue-rotate(12deg) saturate(1.1)", cinematic: " contrast(1.22) saturate(0.82) brightness(0.975)", invert: " invert(1)", blur: " blur(2px)", sharpen: " contrast(1.15)" }[clipEffect] || "")}`, transform: clipEffect === "zoom" ? "scale(1.08)" : clipEffect === "slide" ? "translateX(3%)" : clipEffect === "mirror" ? "scaleX(-1)" : "none" }} src={previewUrl} controls playsInline preload="metadata" muted={!timelineAudioEnabled}
                       onTimeUpdate={(event) => { setPlayheadTime(event.currentTarget.currentTime); syncPreviewAudio(); }}
                       onSeeking={syncPreviewAudio}
                       onPlay={() => { setVideoPlaying(true); syncPreviewAudio(); }}
