@@ -100,6 +100,7 @@ export default function App() {
   const audioDragRef = useRef(null);
   const autoPlayNextClipRef = useRef(false);
   const totalTimelineDurationRef = useRef(1);
+  const timelineSegmentsRef = useRef([]);
   const [timelineExpanded, setTimelineExpanded] = useState(false);
   const [projectEditsConfirmed, setProjectEditsConfirmed] = useState(false);
   const [confirmingEdits, setConfirmingEdits] = useState(false);
@@ -713,7 +714,7 @@ export default function App() {
     if(drag.edge==='move'){
       const length=Math.max(0.1,drag.end-drag.start);
       const globalStart=Math.max(0,Math.min(totalTimelineDurationRef.current-0.1,segment.offset+drag.start+delta));
-      destination=segments.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||segments[segments.length-1]||segment;
+      destination=timelineSegmentsRef.current.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||timelineSegmentsRef.current[timelineSegmentsRef.current.length-1]||segment;
       nextStart=Math.max(0,Math.min(destination.duration-0.1,globalStart-destination.offset)); nextEnd=Math.min(destination.duration,nextStart+length);
       const source=captionTimelineByClip[segment.clip.name]||[], moved=source[index], sourceNext=source.filter((_,i)=>i!==index);
       const target=destination.clip.name===segment.clip.name?sourceNext:(captionTimelineByClip[destination.clip.name]||[]);
@@ -1056,7 +1057,7 @@ export default function App() {
     let destination=segment,nextStart=drag.start,nextEnd=drag.end;
     if(drag.edge==='move'){
       const length=Math.max(0.1,drag.end-drag.start),globalStart=Math.max(0,Math.min(totalTimelineDurationRef.current-0.1,segment.offset+drag.start+delta));
-      destination=segments.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||segments[segments.length-1]||segment;
+      destination=timelineSegmentsRef.current.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||timelineSegmentsRef.current[timelineSegmentsRef.current.length-1]||segment;
       nextStart=Math.max(0,Math.min(destination.duration-0.1,globalStart-destination.offset));nextEnd=Math.min(destination.duration,nextStart+length);
       const source=imageOverlayTimelineByClip[segment.clip.name]||[],moved=source[index],sourceNext=source.filter((_,i)=>i!==index),target=destination.clip.name===segment.clip.name?sourceNext:(imageOverlayTimelineByClip[destination.clip.name]||[]),inserted=target.length,item={...moved,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))};
       setImageOverlayTimelineByClip(current=>({...current,[segment.clip.name]:sourceNext,[destination.clip.name]:[...target,item]}));
@@ -1100,7 +1101,7 @@ export default function App() {
     let destination=segment,nextStart=drag.start,nextEnd=drag.end;
     if(drag.edge==='move'){
       const length=Math.max(0.1,drag.end-drag.start),globalStart=Math.max(0,Math.min(totalTimelineDurationRef.current-0.1,segment.offset+drag.start+delta));
-      destination=segments.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||segments[segments.length-1]||segment;
+      destination=timelineSegmentsRef.current.find(item=>globalStart>=item.offset&&globalStart<item.offset+item.duration)||timelineSegmentsRef.current[timelineSegmentsRef.current.length-1]||segment;
       nextStart=Math.max(0,Math.min(destination.duration-0.1,globalStart-destination.offset));nextEnd=Math.min(destination.duration,nextStart+length);
       const source=textOverlayTimelineByClip[segment.clip.name]||[],moved=source[index],sourceNext=source.filter((_,i)=>i!==index),target=destination.clip.name===segment.clip.name?sourceNext:(textOverlayTimelineByClip[destination.clip.name]||[]),inserted=target.length,item={...moved,start:Number(nextStart.toFixed(3)),end:Number(nextEnd.toFixed(3))};
       setTextOverlayTimelineByClip(current=>({...current,[segment.clip.name]:sourceNext,[destination.clip.name]:[...target,item]}));
@@ -1644,6 +1645,7 @@ export default function App() {
                 totalTimelineDurationRef.current = totalDuration;
                 let offset = 0;
                 const segments = timelineClips.map(item=>{const segment={...item,offset};offset+=item.duration;return segment;});
+                timelineSegmentsRef.current = segments;
                 const activeSegment = segments.find(item=>item.index===previewClipIndex);
                 const duration = Math.max(0.1,Number(job.clips[previewClipIndex]?.duration||0));
                 const safeTime = Math.min(duration,Math.max(0,playheadTime));
