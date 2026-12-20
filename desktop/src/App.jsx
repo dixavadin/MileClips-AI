@@ -936,27 +936,60 @@ export default function App() {
 
   const saveClipEdits = async () => {
     const clip = job?.clips?.[previewClipIndex];
-    if (!clip?.name) return;
+    if (!clip?.name) {
+      setCaptionStatus('Não foi possível salvar: selecione um corte válido na timeline.');
+      return;
+    }
+    if (captionBusy || clipActionBusy) return;
     setProjectEditsConfirmed(false);
-    setCaptionBusy(true); setCaptionStatus('Salvando texto e ajustes do corte...');
+    setCaptionBusy(true);
+    setCaptionStatus('Salvando texto e ajustes do corte...');
     try {
       const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
-        method: 'PUT', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subtitles: captionDrafts, text_overlays: textOverlayDrafts, image_overlays: imageOverlayDrafts, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: 'music', trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } })
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          subtitles: captionDrafts,
+          text_overlays: textOverlayDrafts,
+          image_overlays: imageOverlayDrafts,
+          edit_settings: {
+            fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: 'music',
+            trim_start: Number(trimStart), trim_end: Number(trimEnd),
+            transition_after: transitionByClip[clip.name] || 'cut',
+            mute_original_audio: !timelineAudioEnabled,
+            ...colorSettings, ...audioSettings, effect: clipEffect
+          }
+        })
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar as edições.');
-      setCaptionStatus(result.message || 'Corte atualizado.');
-      setClipStates(current => ({ ...current, [clip.name]: { ...(current[clip.name] || {}), approved: false, edit_settings: { fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: 'music', trim_start: Number(trimStart), trim_end: Number(trimEnd), transition_after: transitionByClip[clip.name] || 'cut', mute_original_audio: !timelineAudioEnabled, ...colorSettings, ...audioSettings, effect: clipEffect } } }));
+      const responseText = await response.text();
+      let result = {};
+      try { result = responseText ? JSON.parse(responseText) : {}; }
+      catch { throw new Error('O servidor respondeu em um formato inesperado ao salvar as edições.'); }
+      if (!response.ok) throw new Error(result.detail || result.message || 'Não foi possível aplicar as edições.');
+      setClipStates(current => ({
+        ...current,
+        [clip.name]: {
+          ...(current[clip.name] || {}),
+          approved: false,
+          edit_settings: {
+            fade_in: Number(fadeIn), fade_out: Number(fadeOut), fade_target: 'music',
+            trim_start: Number(trimStart), trim_end: Number(trimEnd),
+            transition_after: transitionByClip[clip.name] || 'cut',
+            mute_original_audio: !timelineAudioEnabled,
+            ...colorSettings, ...audioSettings, effect: clipEffect
+          }
+        }
+      }));
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: imageOverlayDrafts }));
-      // Salvar grava somente os metadados do corte. Não aprova o projeto,
-      // não inicia renderização e não altera/descarrega a prévia em reprodução.
       setProjectEditsConfirmed(false);
       setCaptionStatus('Alterações salvas. A prévia foi mantida; revise os cortes antes de gerar o vídeo final.');
-    } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
-    finally { setCaptionBusy(false); }
+    } catch (err) {
+      setCaptionStatus(err.message || 'Falha ao editar o corte.');
+    } finally {
+      setCaptionBusy(false);
+    }
   };
 
   const saveTextOverlays = async () => {
@@ -1745,7 +1778,8 @@ export default function App() {
                     <div className="timelineEditActions">
                       {selectionRange && <span>Seleção: {selectionRange.start.toFixed(1)}s – {selectionRange.end.toFixed(1)}s</span>}
                       <button type="button" className="editSecondary" onClick={clearClipAdjustments}>Limpar ajustes</button>
-                      <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} Salvar</button>
+                      <button type="button" className="editPrimary" onClick={saveClipEdits} disabled={captionBusy || clipActionBusy}>{captionBusy?<Loader2 size={14} className="spin"/>:<CheckCircle2 size={14}/>} {captionBusy ? 'Salvando...' : 'Salvar'}</button>
+                      {captionStatus && <span className="timelineSaveStatus" role="status" aria-live="polite">{captionStatus}</span>}
                     </div>
                   </div>
                   <div className="timelineHint">Clique no clipe para posicionar o cursor. Na ferramenta Seleção, arraste sobre o clipe para marcar o trecho que deseja manter. Na ferramenta Divisão, posicione o cursor e use o botão de tesoura para criar dois clipes. Salve o corte para gravar os ajustes e confirmar o projeto.</div>
