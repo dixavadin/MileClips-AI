@@ -676,3 +676,10 @@
 .videoAssetBlock:hover{filter:brightness(1.25);outline:1px solid #d7c8ff;}
 .introBlock{left:0;width:9%;}
 .creditsBlock{right:0;width:11%;}
+
+.sceneAssetsRow{display:flex;align-items:center;gap:8px;min-height:42px;margin:7px 0 9px;padding:5px 8px;border:1px solid #29364e;border-radius:6px;background:#0d1523;}
+.sceneAssetsRow button{display:flex;align-items:center;gap:6px;min-width:0;max-width:36%;padding:7px 9px;border:1px solid #8067b8;border-radius:5px;background:#30254e;color:#eee7ff;font-size:9px;font-weight:800;cursor:pointer;}
+.sceneAssetsRow button small{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#b9afd8;font-size:8px;font-weight:400;}
+.sceneAssetsRow button:hover{filter:brightness(1.25);}
+.sceneAssetsRow .sceneAssetCredits{margin-left:auto;border-color:#aa8b45;background:#59451e;color:#fff0c5;}
+.sceneAssetsMiddle{flex:1;text-align:center;color:#8793aa;font-size:9px;font-weight:700;letter-spacing:.4px;}
