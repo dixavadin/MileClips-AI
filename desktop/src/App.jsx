@@ -897,6 +897,42 @@ export default function App() {
     finally { setCaptionBusy(false); }
   };
 
+  const applySelectedClipEffect = async () => {
+    const clip = job?.clips?.[previewClipIndex];
+    if (!clip?.name || captionBusy) return;
+    const previousEffect = clipStates[clip.name]?.edit_settings?.effect || 'none';
+    const nextSettings = {
+      ...(clipStates[clip.name]?.edit_settings || {}),
+      effect: clipEffect
+    };
+    setCaptionBusy(true);
+    setCaptionStatus('Aplicando efeito ao corte selecionado...');
+    setProjectEditsConfirmed(false);
+    try {
+      const response = await fetch(API + '/outputs/' + encodeURIComponent(clip.name) + '/captions', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ edit_settings: nextSettings })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Não foi possível aplicar o efeito.');
+      setClipStates(current => ({
+        ...current,
+        [clip.name]: {
+          ...(current[clip.name] || {}),
+          approved: false,
+          edit_settings: nextSettings
+        }
+      }));
+      setCaptionStatus('Efeito aplicado ao corte na timeline. A prévia permanece aberta.');
+    } catch (err) {
+      setClipEffect(previousEffect);
+      setCaptionStatus(err.message || 'Falha ao aplicar o efeito.');
+    } finally {
+      setCaptionBusy(false);
+    }
+  };
+
   const saveClipEdits = async () => {
     const clip = job?.clips?.[previewClipIndex];
     if (!clip?.name) return;
@@ -1629,7 +1665,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    {showEffectsPicker && <div className="transitionPicker"><span>Efeitos do corte selecionado</span><select value={clipEffect} onChange={e=>{setClipEffect(e.target.value);setProjectEditsConfirmed(false);}}><option value="none">Sem efeito</option><option value="grayscale">Preto e branco</option><option value="sepia">Vintage / sépia</option><option value="fade">Fade suave</option><option value="zoom">Zoom dinâmico</option><option value="slide">Slide lateral</option></select><button type="button" className="editSecondary" onClick={saveClipEdits}>Aplicar efeito</button></div>}
+                    {showEffectsPicker && <div className="transitionPicker"><span>Efeitos do corte selecionado</span><select value={clipEffect} onChange={e=>{setClipEffect(e.target.value);setProjectEditsConfirmed(false);}}><option value="none">Sem efeito</option><option value="grayscale">Preto e branco</option><option value="sepia">Vintage / sépia</option><option value="fade">Fade suave</option><option value="zoom">Zoom dinâmico</option><option value="slide">Slide lateral</option></select><button type="button" className="editSecondary" onClick={applySelectedClipEffect} disabled={captionBusy}>{captionBusy ? "Aplicando..." : "Aplicar efeito"}</button></div>}
                     {showTransitionPicker && <div className="transitionPicker"><span>Após {job.clips[previewClipIndex]?.name || 'corte selecionado'}</span><select value={transitionByClip[job.clips[previewClipIndex]?.name] || 'cut'} onChange={async e=>{
                        const clip=job.clips[previewClipIndex]; const value=e.target.value;
                        if(!clip?.name)return;
