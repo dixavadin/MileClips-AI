@@ -1275,6 +1275,10 @@ def render_final_project(job_id: str, settings: dict):
         rendered_clips.append(final_clip_path)
         segment_transition_settings.append(metadata.get("edit_settings", {}) or {})
     segments.extend(rendered_clips)
+    # A transição configurada para CRÉDITOS pertence à saída do último corte,
+    # pois ela representa a passagem CORTE FINAL → CRÉDITOS.
+    if rendered_clips and segment_transition_settings:
+        segment_transition_settings[len(segments) - 1]["transition_after"] = str(asset_transitions.get("credits", "cut"))
     if folder.exists():
         found = next(iter(folder.glob("credits.*")), None)
         if found and found.is_file():
