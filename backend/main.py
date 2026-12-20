@@ -946,7 +946,7 @@ FINAL_ASSETS = OUTPUT / "project_assets"
 FINAL_ASSETS.mkdir(parents=True, exist_ok=True)
 FINAL_TRANSITIONS = {
     "cut": {"label": "Corte seco", "fade": 0.0},
-    "fade": {"label": "Fade para preto", "fade": 1.2},
+    "fade": {"label": "Fade para preto", "fade": 2.0},
     "soft": {"label": "Fade suave", "fade": 2.0},
     "dissolve": {"label": "Dissolver", "xfade": "fade"},
     "slide_left": {"label": "Deslizar para esquerda", "xfade": "slideleft"},
@@ -1300,7 +1300,7 @@ def render_final_project(job_id: str, settings: dict):
     if len(normalized) == 1:
         shutil.copy2(normalized[0], final_path)
     else:
-        transition_duration = 1.8
+        transition_duration = 2.0
         inputs = []
         for item in normalized:
             inputs += ["-i", str(item)]
