@@ -1215,10 +1215,17 @@ def render_final_project(job_id: str, settings: dict):
         raise RuntimeError("Transição inválida.")
     folder = FINAL_ASSETS / job_id
     segments = []
+    segment_transition_settings = []
+    asset_effects = settings.get("asset_effects", {}) or {}
+    asset_transitions = settings.get("asset_transitions", {}) or {}
     for kind in ("intro",):
         found = next(iter(folder.glob(f"{kind}.*")), None) if folder.exists() else None
         if found and found.is_file():
             segments.append(found)
+            segment_transition_settings.append({
+                "transition_after": str(asset_transitions.get(kind, "cut")),
+                "effect": str(asset_effects.get(kind, "none"))
+            })
     work = folder / "render" if folder.exists() else FINAL_ASSETS / job_id / "render"
     work.mkdir(parents=True, exist_ok=True)
     # Os cortes intermediários são sempre independentes das legendas.
@@ -1265,11 +1272,16 @@ def render_final_project(job_id: str, settings: dict):
                     bool(metadata.get("face_tracking", True)), edit_settings=edit_settings,
                     text_overlays=text_overlays, image_overlays=image_overlays)
         rendered_clips.append(final_clip_path)
+        segment_transition_settings.append(metadata.get("edit_settings", {}) or {})
     segments.extend(rendered_clips)
     if folder.exists():
         found = next(iter(folder.glob("credits.*")), None)
         if found and found.is_file():
             segments.append(found)
+            segment_transition_settings.append({
+                "transition_after": str(asset_transitions.get("credits", "cut")),
+                "effect": str(asset_effects.get("credits", "none"))
+            })
     normalized = []
     fade = FINAL_TRANSITIONS[transition]["fade"]
     for index, source in enumerate(segments):
@@ -1277,6 +1289,19 @@ def render_final_project(job_id: str, settings: dict):
         duration = info["duration"]
         filters = ["scale=1080:1920:force_original_aspect_ratio=decrease",
                    "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black", "setsar=1", "fps=30"]
+        asset_effect = str(segment_transition_settings[index].get("effect", "none")) if index < len(segment_transition_settings) else "none"
+        if asset_effect == "grayscale": filters.append("hue=s=0")
+        elif asset_effect == "sepia": filters.append("colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131")
+        elif asset_effect == "vivid": filters.append("eq=contrast=1.12:saturation=1.5")
+        elif asset_effect == "warm": filters.append("colorbalance=rs=0.08:gs=0.025:bs=-0.06")
+        elif asset_effect == "cool": filters.append("colorbalance=rs=-0.06:gs=0.015:bs=0.08")
+        elif asset_effect == "cinematic": filters.append("eq=contrast=1.22:saturation=0.82:brightness=-0.025")
+        elif asset_effect == "invert": filters.append("negate")
+        elif asset_effect == "mirror": filters.append("hflip")
+        elif asset_effect == "blur": filters.append("gblur=sigma=2")
+        elif asset_effect == "sharpen": filters.append("unsharp=5:5:0.8:3:3:0.4")
+        elif asset_effect == "zoom": filters.append("scale=iw*1.08:ih*1.08,crop=1080:1920")
+        elif asset_effect == "fade": filters.append("eq=brightness=-0.08")
         if fade > 0 and index > 0:
             filters.append(f"fade=t=in:st=0:d={min(fade, duration / 2):.3f}")
         if fade > 0 and index < len(segments) - 1:
@@ -1309,7 +1334,7 @@ def render_final_project(job_id: str, settings: dict):
         audio_label = "0:a"
         accumulated_duration = probe(normalized[0])["duration"]
         for index in range(1, len(normalized)):
-            previous_settings = active[index - 1][1].get("edit_settings", {})
+            previous_settings = segment_transition_settings[index - 1] if index - 1 < len(segment_transition_settings) else {}
             transition_id = str(previous_settings.get("transition_after", "cut"))
             transition_config = FINAL_TRANSITIONS.get(transition_id, FINAL_TRANSITIONS["cut"])
             xfade_name = transition_config.get("xfade")
