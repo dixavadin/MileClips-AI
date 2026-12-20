@@ -1224,7 +1224,8 @@ def render_final_project(job_id: str, settings: dict):
             segments.append(found)
             segment_transition_settings.append({
                 "transition_after": str(asset_transitions.get(kind, "cut")),
-                "effect": str(asset_effects.get(kind, "none"))
+                "effect": str(asset_effects.get(kind, "none")),
+                "is_asset": True
             })
     work = folder / "render" if folder.exists() else FINAL_ASSETS / job_id / "render"
     work.mkdir(parents=True, exist_ok=True)
@@ -1280,7 +1281,8 @@ def render_final_project(job_id: str, settings: dict):
             segments.append(found)
             segment_transition_settings.append({
                 "transition_after": str(asset_transitions.get("credits", "cut")),
-                "effect": str(asset_effects.get("credits", "none"))
+                "effect": str(asset_effects.get("credits", "none")),
+                "is_asset": True
             })
     normalized = []
     fade = FINAL_TRANSITIONS[transition]["fade"]
@@ -1289,7 +1291,8 @@ def render_final_project(job_id: str, settings: dict):
         duration = info["duration"]
         filters = ["scale=1080:1920:force_original_aspect_ratio=decrease",
                    "pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black", "setsar=1", "fps=30"]
-        asset_effect = str(segment_transition_settings[index].get("effect", "none")) if index < len(segment_transition_settings) else "none"
+        asset_settings = segment_transition_settings[index] if index < len(segment_transition_settings) else {}
+        asset_effect = str(asset_settings.get("effect", "none")) if asset_settings.get("is_asset") else "none"
         if asset_effect == "grayscale": filters.append("hue=s=0")
         elif asset_effect == "sepia": filters.append("colorchannelmixer=.393:.769:.189:0:.349:.686:.168:0:.272:.534:.131")
         elif asset_effect == "vivid": filters.append("eq=contrast=1.12:saturation=1.5")
