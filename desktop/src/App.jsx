@@ -951,9 +951,10 @@ export default function App() {
       setCaptionTimelineByClip(current => ({ ...current, [clip.name]: captionDrafts }));
       setTextOverlayTimelineByClip(current => ({ ...current, [clip.name]: textOverlayDrafts }));
       setImageOverlayTimelineByClip(current => ({ ...current, [clip.name]: imageOverlayDrafts }));
-      // Mantém a prévia atual; salvar transição/ajustes não deve descarregar o vídeo.
-      // A confirmação do projeto passa a fazer parte do fluxo de Salvar.
-      await confirmProjectEdits();
+      // Salvar grava somente os metadados do corte. Não aprova o projeto,
+      // não inicia renderização e não altera/descarrega a prévia em reprodução.
+      setProjectEditsConfirmed(false);
+      setCaptionStatus('Alterações salvas. A prévia foi mantida; revise os cortes antes de gerar o vídeo final.');
     } catch (err) { setCaptionStatus(err.message || 'Falha ao editar o corte.'); }
     finally { setCaptionBusy(false); }
   };
